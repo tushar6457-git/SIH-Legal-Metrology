@@ -8,10 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
-``````````````
   <!-- ╔══════════════════════════════════════════════════════════╗ -->
   <!-- ║  FSSAI-STYLE SLIDE-OUT SIDEBAR DRAWER & OVERLAY          ║ -->
   <!-- ╚══════════════════════════════════════════════════════════╝ -->
@@ -41,21 +40,15 @@
       <div class="drawer-section-title">Navigation Desk</div>
       <ul class="drawer-menu-list">
         <li>
-          <a class="drawer-link" id="drawer-link-home" href="javascript:void(0)">
+          <a class="drawer-link active" id="drawer-link-home" href="javascript:void(0)">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-            <span>Home Overview</span>
+            <span>Home / Start Inspection</span>
           </a>
         </li>
         <li>
-          <a class="drawer-link active" id="drawer-link-inspection" href="javascript:void(0)">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
-            <span>Inspection Desk (3 Steps)</span>
-          </a>
-        </li>
-        <li>
-          <a class="drawer-link" id="drawer-link-cases" href="javascript:void(0)">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-            <span>Case Repository</span>
+          <a class="drawer-link" id="drawer-link-history" href="javascript:void(0)" style="display:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>Inspector History</span>
           </a>
         </li>
         <li>
@@ -103,10 +96,10 @@
 
       <!-- Officer Profile Quick Strip -->
       <div class="drawer-officer-strip">
-        <div class="officer-avatar">RS</div>
+        <div class="officer-avatar" id="drawer-officer-avatar">--</div>
         <div>
-          <div class="officer-name">Sh. Rajesh Sharma</div>
-          <div class="officer-role">Senior Inspector · Delhi Central Zone</div>
+          <div class="officer-name" id="drawer-officer-name">Not Signed In</div>
+          <div class="officer-role" id="drawer-officer-role">Inspector Portal</div>
         </div>
       </div>
 
@@ -119,7 +112,6 @@
   <div class="top-utility-bar">
     <div class="top-utility-inner">
       <div class="top-utility-left">
-        <a href="#main-content" class="skip-link">Skip to Main Content</a>
         <span class="top-gov-label">भारत सरकार | Government of India &nbsp;&bull;&nbsp; Ministry of Consumer Affairs, Food &amp; Public Distribution</span>
       </div>
       <div class="top-utility-right">
@@ -187,21 +179,6 @@
           </svg>
           <span>Menu</span>
         </button>
-
-        <a class="nav-link" id="nav-link-home" href="javascript:void(0)">Home</a>
-        <a class="nav-link active" id="nav-link-inspection" href="javascript:void(0)">Inspection Desk</a>
-        <a class="nav-link" id="nav-link-cases" href="javascript:void(0)">Case Repository</a>
-        <a class="nav-link" id="nav-link-about" href="javascript:void(0)">About Us</a>
-        <a class="nav-link" id="nav-link-contact" href="javascript:void(0)">Contact Us</a>
-      </div>
-      <div class="nav-right-actions">
-        <div class="nav-search-box">
-          <svg class="nav-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-          <input type="search" placeholder="Search cases, products..." id="nav-search-input">
-        </div>
-        <div id="nav-iteration-badge" class="nav-iteration-badge" style="display:none;">
-          Re-verification &mdash; Attempt <span id="nav-attempt-num">1</span>
-        </div>
       </div>
     </div>
   </nav>
@@ -288,30 +265,19 @@
               Inspector Secure Login
             </div>
 
-            <!-- 1-Click Jury Access -->
-            <div class="home-demo-strip">
-              <div class="home-demo-info">
-                <div class="home-demo-avatar">RS</div>
-                <div>
-                  <div class="home-demo-name">Sh. Rajesh Sharma</div>
-                  <div class="home-demo-role">Senior Inspector · Delhi Central</div>
-                </div>
-              </div>
-              <button id="btn-demo-login" class="home-demo-btn">
-                Instant Officer Access
-              </button>
+            <div id="login-history-notice" style="display:none; background:#FFFBEB; border:1px solid #FCD34D; color:#92400E; padding:8px 10px; border-radius:6px; font-size:12px; font-weight:600; margin-bottom:10px;">
+              Please sign in with your authorized Inspector Email to view your personal Inspection History.
             </div>
-
-            <div class="home-or-row"><span>OR</span></div>
+            <div id="login-error-box" style="display:none; background:#FEF2F2; border:1px solid #FCA5A5; color:#991B1B; padding:8px 10px; border-radius:6px; font-size:12px; font-weight:600; margin-bottom:10px;"></div>
 
             <form id="login-form">
               <div class="home-form-row">
-                <label for="officer-id">Officer ID / Email</label>
-                <input type="text" id="officer-id" value="rajesh.sharma@doca.gov.in" placeholder="officer@doca.gov.in">
+                <label for="officer-id">Authorized Inspector Email</label>
+                <input type="email" id="officer-id" placeholder="e.g. inspector@gmail.com" required>
               </div>
               <div class="home-form-row">
                 <label for="officer-pass">Password</label>
-                <input type="password" id="officer-pass" value="Inspector@2026" placeholder="••••••••">
+                <input type="password" id="officer-pass" placeholder="Enter your password" required>
               </div>
               <div class="home-form-row">
                 <label for="officer-zone">Zone</label>
@@ -323,10 +289,25 @@
                   <option>Tamil Nadu — Chennai Zone</option>
                 </select>
               </div>
-              <button type="submit" class="home-login-btn">
+              <button type="submit" id="btn-login-submit" class="home-login-btn">
                 Access Inspector Portal →
               </button>
             </form>
+
+            <div class="home-or-row"><span>NEW INSPECTOR?</span></div>
+
+            <div class="home-demo-strip" style="margin-bottom:0;">
+              <div class="home-demo-info">
+                <div class="home-demo-avatar" style="background:#133D70;">ID</div>
+                <div>
+                  <div class="home-demo-name">New Officer Verification</div>
+                  <div class="home-demo-role">Submit Govt. ID &amp; appointment docs</div>
+                </div>
+              </div>
+              <button type="button" id="btn-open-register" class="home-demo-btn">
+                Register Here →
+              </button>
+            </div>
           </div>
         </div>
 
@@ -391,7 +372,7 @@
     <section class="home-services" aria-label="Quick Services">
       <div class="home-services-inner">
 
-        <div class="home-service-card" onclick="document.getElementById('btn-demo-login').click()">
+        <div class="home-service-card" onclick="window.portalApp && window.portalApp.openInspectionOrPromptLogin()">
           <div class="service-icon" style="background:#E6F4F4; color:#004F4F;">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/><path d="m9 12 2 2 4-4"/></svg>
           </div>
@@ -400,7 +381,7 @@
         </div>
 
 
-        <div class="home-service-card" onclick="document.getElementById('btn-demo-login').click()">
+        <div class="home-service-card" onclick="window.portalApp && window.portalApp.openInspectionOrPromptLogin()">
           <div class="service-icon" style="background:#F0FDF4; color:#1D7A3A;">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="20 6 9 17 4 12"/></svg>
           </div>
@@ -408,7 +389,7 @@
           <div class="service-desc">Generate official inspection PDF with digital signature</div>
         </div>
 
-        <div class="home-service-card" onclick="document.getElementById('btn-demo-login').click()">
+        <div class="home-service-card" onclick="window.portalApp && window.portalApp.openInspectionOrPromptLogin()">
           <div class="service-icon" style="background:#EFF6FF; color:#1D4ED8;">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
           </div>
@@ -416,7 +397,7 @@
           <div class="service-desc">Multi-cycle re-inspection with pre-filled product details</div>
         </div>
 
-        <div class="home-service-card" onclick="document.getElementById('btn-demo-login').click()">
+        <div class="home-service-card" onclick="window.portalApp && window.portalApp.openInspectionOrPromptLogin()">
           <div class="service-icon" style="background:#FEF2F2; color:#B91C1C;">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           </div>
@@ -424,12 +405,12 @@
           <div class="service-desc">Forward violation report to Central Enforcement Cell</div>
         </div>
 
-        <div class="home-service-card" onclick="document.getElementById('btn-demo-login').click()">
+        <div class="home-service-card" id="home-card-history" style="cursor:pointer;">
           <div class="service-icon" style="background:#FFFBEB; color:#D97706;">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           </div>
-          <div class="service-title">Case Repository</div>
-          <div class="service-desc">Browse past inspection cases and audit trail records</div>
+          <div class="service-title">Inspector History</div>
+          <div class="service-desc">View saved reports, print PDFs &amp; upload to higher officials</div>
         </div>
       </div>
     </section>
@@ -444,8 +425,8 @@
     <!-- Breadcrumb -->
     <div class="breadcrumb-bar">
       <div class="breadcrumb-inner">
-        <a href="#">Home</a> <span>›</span>
-        <a href="#" id="bc-section">Inspection Desk</a> <span>›</span>
+        <a href="javascript:void(0)" onclick="window.portalApp && window.portalApp.showPage('inspection')">Home</a> <span>›</span>
+        <a href="javascript:void(0)" id="bc-section">Product Inspection</a> <span>›</span>
         <span class="crumb-current" id="bc-current-step">Upload Product Files</span>
       </div>
     </div>
@@ -463,12 +444,19 @@
         <div class="sidebar-unified-panel">
 
           <!-- Section 1: Enforcement Tools -->
-          <div class="sb-group-label">Enforcement Desk</div>
+          <div class="sb-group-label">Inspector Workbench</div>
           <ul class="sb-nav-list">
             <li class="sb-nav-item">
               <a class="sidebar-nav-link sb-nav-link active" id="nav-inspection" onclick="window.portalApp && window.portalApp.showPage('inspection')">
                 <svg class="sb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="m9 14 2 2 4-4"/></svg>
-                <span>Inspection Desk</span>
+                <span>New Inspection</span>
+              </a>
+            </li>
+            <li class="sb-nav-item">
+              <a class="sidebar-nav-link sb-nav-link" id="nav-history" onclick="window.portalApp && window.portalApp.showPage('history')">
+                <svg class="sb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span>Inspector History</span>
+                <span class="sb-badge" id="sidebar-history-count">0</span>
               </a>
             </li>
 
@@ -500,21 +488,6 @@
               </ul>
             </li>
 
-            <!-- Test Samples with official badges -->
-            <li class="sb-nav-item">
-              <a class="sidebar-nav-link sb-nav-link sb-sample-link" onclick="window.portalApp && window.portalApp.loadSample('sample_01')">
-                <svg class="sb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                <span class="sb-sample-title">FMCG Soap Pack</span>
-                <span class="sb-pill-badge fail">FAIL</span>
-              </a>
-            </li>
-            <li class="sb-nav-item">
-              <a class="sidebar-nav-link sb-nav-link sb-sample-link" onclick="window.portalApp && window.portalApp.loadSample('sample_03')">
-                <svg class="sb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                <span class="sb-sample-title">Amul Ghee Pack</span>
-                <span class="sb-pill-badge pass">PASS</span>
-              </a>
-            </li>
           </ul>
 
           <div class="sb-divider"></div>
@@ -535,7 +508,7 @@
               </a>
             </li>
             <li class="sb-nav-item">
-              <a class="sidebar-nav-link sb-nav-link" href="javascript:void(0)">
+              <a class="sidebar-nav-link sb-nav-link" id="nav-amendments" onclick="window.portalApp && window.portalApp.showPage('amendments')">
                 <svg class="sb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 <span>Amendments History</span>
               </a>
@@ -550,8 +523,8 @@
               <span class="sb-status-dot"></span>
               <span class="sb-status-text">Inspector Online</span>
             </div>
-            <div class="sb-officer-name">Sh. Rajesh Sharma</div>
-            <div class="sb-officer-meta">Central Enforcement · Delhi</div>
+            <div class="sb-officer-name" id="sidebar-officer-name">Inspector</div>
+            <div class="sb-officer-meta" id="sidebar-officer-meta">Enforcement Zone</div>
             <div class="sb-session-stat">
               <span>Today's Audits:</span>
               <strong id="sidebar-session-count">0 checks</strong>
@@ -749,13 +722,52 @@
                   <textarea id="p-notes" placeholder="e.g. Collected during routine inspection from shelf at Modern Retail Supermarket, Connaught Place, New Delhi."></textarea>
                 </div>
 
+                <!-- Optional LMPC Calibration & Surface Metadata -->
+                <div class="form-field form-full calibration-fieldset">
+                  <div class="calibration-header">
+                    <span>Rule 7 Font-Height Calibration &amp; Surface Options (Optional)</span>
+                    <span class="calibration-sub">Used by the Python OCR &amp; LMPC Rules Engine</span>
+                  </div>
+                  <div class="calibration-grid">
+                    <div class="form-field">
+                      <label for="p-shape">Package Shape</label>
+                      <select id="p-shape">
+                        <option value="rectangular">Rectangular / Flat Panel</option>
+                        <option value="cylindrical">Cylindrical / Bottle / Pouch</option>
+                      </select>
+                    </div>
+                    <div class="form-field">
+                      <label for="p-width">Panel Width (cm)</label>
+                      <input type="number" step="0.1" min="0" id="p-width" placeholder="e.g. 12.0">
+                    </div>
+                    <div class="form-field">
+                      <label for="p-height">Panel Height (cm)</label>
+                      <input type="number" step="0.1" min="0" id="p-height" placeholder="e.g. 18.0">
+                    </div>
+                    <div class="form-field">
+                      <label for="p-circumference">Circumference (cm)</label>
+                      <input type="number" step="0.1" min="0" id="p-circumference" placeholder="Cylindrical only">
+                    </div>
+                  </div>
+                  <div class="calibration-checks">
+                    <label class="cal-check-label">
+                      <input type="checkbox" id="p-imported">
+                      <span>Imported Package (Enforce Country of Origin under Rule 6(1)(aa))</span>
+                    </label>
+                    <label class="cal-check-label">
+                      <input type="checkbox" id="p-curved">
+                      <span>Curved Surface (Apply OpenCV Cylindrical Unwrapping before OCR)</span>
+                    </label>
+                  </div>
+                </div>
+
               </div>
               <div class="btn-row">
                 <button type="button" id="btn-back-s1" class="btn btn-ghost">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
                   Back to Upload
                 </button>
-                <button type="submit" class="btn btn-primary btn-lg">
+                <button type="submit" id="btn-submit-verify" class="btn btn-primary btn-lg">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                   Submit for Verification
                 </button>
@@ -789,6 +801,27 @@
             </div>
           </div>
 
+          <!-- Save & Higher Officials Upload Bar (always available for PASS or FAIL) -->
+          <div id="report-escalation-bar" class="escalation-bar">
+            <div class="escalation-left">
+              <span id="save-status-pill" class="save-status-pill">Saving report to backend…</span>
+              <select id="escalation-target" class="escalation-select" title="Select Higher Official Authority">
+                <option value="Central Enforcement Cell (DoCA)">Central Enforcement Cell (DoCA)</option>
+                <option value="Director of Legal Metrology, New Delhi">Director of Legal Metrology, New Delhi</option>
+                <option value="State Controller of Legal Metrology">State Controller of Legal Metrology</option>
+              </select>
+            </div>
+            <div class="escalation-actions">
+              <button type="button" id="btn-upload-higher" class="btn btn-primary">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Upload Report to Higher Officials
+              </button>
+              <button type="button" id="btn-view-history-from-step3" class="btn btn-outline">
+                View Inspector History
+              </button>
+            </div>
+          </div>
+
           <!-- FAIL Action Bar -->
           <div id="fail-action-bar" class="fail-action-bar" style="display:none;">
             <div class="fail-bar-label">Non-Compliance Identified — Action Required</div>
@@ -817,6 +850,30 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
               Re-verify Product
             </button>
+          </div>
+
+          <!-- Live OCR Bounding Box & Calibration Panel (shown for real backend scans) -->
+          <div id="ocr-evidence-panel" class="ocr-evidence-card" style="display:none;">
+            <div class="ocr-evidence-header">
+              <div>
+                <div class="ocr-evidence-title">OCR Extraction &amp; Rule 7 Calibration Preview</div>
+                <div id="ocr-calibration-note" class="ocr-evidence-sub">Extracted via FastAPI + OpenCV/Tesseract Pipeline</div>
+              </div>
+              <span id="ocr-engine-pill" class="ocr-engine-pill">LIVE OCR</span>
+            </div>
+            <div class="ocr-evidence-body">
+              <div class="ocr-canvas-wrap" id="ocr-canvas-wrap">
+                <img id="ocr-preview-img" alt="Scanned package label" />
+                <svg id="ocr-bbox-svg" class="ocr-bbox-svg" preserveAspectRatio="none"></svg>
+              </div>
+              <div class="ocr-meta-side">
+                <div id="ocr-legend" class="ocr-legend"></div>
+                <details class="ocr-raw-details">
+                  <summary>View Raw Extracted OCR Text</summary>
+                  <pre id="ocr-raw-text" class="ocr-raw-pre"></pre>
+                </details>
+              </div>
+            </div>
           </div>
 
           <!-- Violations & Passed Declarations -->
@@ -945,9 +1002,9 @@
                   Legal Metrology Enforcement Cell
                 </div>
                 <div class="sign-block">
-                  <div class="sign-cursive">R. Sharma</div>
-                  <div class="sign-name">(Rajesh Sharma, LMO)</div>
-                  <div class="sign-role">Authorised Legal Metrology Officer · Central Enforcement Zone</div>
+                  <div class="sign-cursive" id="rep-sign-cursive">Inspector</div>
+                  <div class="sign-name" id="rep-sign-name">(Inspector, LMO)</div>
+                  <div class="sign-role" id="rep-sign-role">Authorised Legal Metrology Officer</div>
                 </div>
               </div>
             </div>
@@ -1040,7 +1097,7 @@
             <div class="about-info-card-title">About DoCA</div>
             <p>The <strong>Department of Consumer Affairs (DoCA)</strong> under the Ministry of Consumer Affairs, Food &amp; Public Distribution, Government of India is the nodal department responsible for implementation of Legal Metrology Acts and consumer protection laws across India.</p>
             <ul class="about-list">
-              <li><div class="about-list-dot"></div>Headquarters: Krishi Bhawan, New Delhi — 110 001</div></li>
+              <li><div class="about-list-dot"></div>Headquarters: Krishi Bhawan, New Delhi — 110 001</li>
               <li><div class="about-list-dot"></div>Website: consumeraffairs.nic.in</li>
               <li><div class="about-list-dot"></div>National Consumer Helpline: <strong>1915</strong></li>
               <li><div class="about-list-dot"></div>WhatsApp: <strong>8800001915</strong></li>
@@ -1048,30 +1105,6 @@
           </div>
         </div>
 
-        <!-- Team / Officers -->
-        <div class="about-info-card" style="margin-bottom:22px;">
-          <div class="about-info-card-title">Sample Enforcement Team (Demo)</div>
-          <div class="team-grid" style="margin-top:14px;">
-            <div class="team-card">
-              <div class="team-avatar" style="background:var(--fssai-teal-dark);">RS</div>
-              <div class="team-name">Sh. Rajesh Sharma</div>
-              <div class="team-desig">Senior Legal Metrology Inspector</div>
-              <div class="team-zone">Delhi — Central Enforcement Zone</div>
-            </div>
-            <div class="team-card">
-              <div class="team-avatar" style="background:var(--gov-navy);">AP</div>
-              <div class="team-name">Smt. Anita Patel</div>
-              <div class="team-desig">Legal Metrology Officer (LMO)</div>
-              <div class="team-zone">Maharashtra — Zone 1 (Mumbai HQ)</div>
-            </div>
-            <div class="team-card">
-              <div class="team-avatar" style="background:var(--fssai-orange);">RK</div>
-              <div class="team-name">Sh. Ramesh Kumar</div>
-              <div class="team-desig">Enforcement Inspector</div>
-              <div class="team-zone">Karnataka — Bengaluru Urban Zone</div>
-            </div>
-          </div>
-        </div>
       </div><!-- /page-about -->
 
       <!-- ════ CONTACT US PAGE ════ -->
@@ -1279,9 +1312,184 @@
         </div>
       </div><!-- /page-contact -->
 
+      <!-- ════ INSPECTOR HISTORY PAGE ════ -->
+      <div id="page-history" style="display:none;">
+        <div class="card-section">
+          <div class="card-section-header">
+            <div class="card-section-header-left">
+              <div class="card-icon-box">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+              <div>
+                <div class="card-section-title">Inspector History &amp; Saved Reports</div>
+                <div class="card-section-subtitle">All saved inspection reports stored in the FastAPI SQLite database. Print PDFs or upload to higher officials anytime.</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" id="btn-refresh-history" class="btn btn-sm btn-outline">Refresh</button>
+              <button type="button" id="btn-new-inspection-from-history" class="btn btn-sm btn-primary">+ New Inspection</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="history-list-wrap">
+              <div class="history-empty">Loading saved inspection reports…</div>
+            </div>
+          </div>
+        </div>
+      </div><!-- /page-history -->
+
+      <!-- ════ AMENDMENTS HISTORY PAGE ════ -->
+      <div id="page-amendments" style="display:none;">
+        <div class="about-page-hero" style="margin-bottom:20px;">
+          <h2>Legal Metrology (PCR) Rules — Amendments History</h2>
+          <p>Chronological statutory timeline of the Legal Metrology Act, 2009 and Packaged Commodities Rules, 2011 through the 2022–2026 Amendments enforced by this portal.</p>
+        </div>
+
+        <div class="about-two-col" style="margin-bottom:20px;">
+          <div class="about-info-card">
+            <div class="about-info-card-title">2026 Amendment — E-Commerce &amp; Origin Filter</div>
+            <p><strong>Rule 6(10) &amp; Rule 6(10A) (2026):</strong> E-commerce marketplaces must display all mandatory Rule 6 declarations (except month/year of manufacture) and provide a mandatory <strong>Country of Origin</strong> search/filter for imported packaged commodities.</p>
+          </div>
+          <div class="about-info-card">
+            <div class="about-info-card-title">2024–2025 Amendment — Unit Sale Price (USP)</div>
+            <p><strong>Rule 6(11) &amp; Rule 6(1)(e):</strong> Every pre-packaged commodity must declare its Unit Sale Price (₹/kg, ₹/L, ₹/g, or ₹/ml) alongside MRP to prevent shrinkflation and ensure transparent price comparison.</p>
+          </div>
+          <div class="about-info-card">
+            <div class="about-info-card-title">2023–2024 Amendment — Digital Consumer Care</div>
+            <p><strong>Rule 6(1)(f):</strong> Consumer care details must include contact officer designation, complete postal address, toll-free/helpline phone number, and a valid email address.</p>
+          </div>
+          <div class="about-info-card">
+            <div class="about-info-card-title">2022 Amendment — Complete Address &amp; PIN</div>
+            <p><strong>Rule 6(1)(a) &amp; Rule 6(1)(aa):</strong> Manufacturer/packer/importer address must include street, district, state, and 6-digit PIN Code. Imported packages must explicitly declare Country of Origin on the physical label.</p>
+          </div>
+        </div>
+
+        <div class="card-section" style="margin-bottom:20px;">
+          <div class="card-section-header">
+            <div class="card-section-header-left">
+              <div class="card-icon-box">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              </div>
+              <div>
+                <div class="card-section-title">Rule 7 / Rule 9 &amp; Table-I — Minimum Font Height Schedule</div>
+                <div class="card-section-subtitle">Statutory minimum height of numerals and letters based on Principal Display Panel (PDP) area</div>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <table class="controllers-table">
+              <thead>
+                <tr>
+                  <th>Principal Display Panel (PDP) Area</th>
+                  <th>Min. Height (Normal Print)</th>
+                  <th>Min. Height (Moulded / Embossed)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Up to 50 cm²</td><td>1.0 mm</td><td>2.0 mm</td></tr>
+                <tr><td>Above 50 cm² to 100 cm²</td><td>1.5 mm</td><td>3.0 mm</td></tr>
+                <tr><td>Above 100 cm² to 500 cm²</td><td>2.0 mm</td><td>4.0 mm</td></tr>
+                <tr><td>Above 500 cm² to 2500 cm²</td><td>4.0 mm</td><td>6.0 mm</td></tr>
+                <tr><td>Above 2500 cm²</td><td>6.0 mm</td><td>6.0 mm</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="about-info-card">
+          <div class="about-info-card-title">Section 36 — Penalty Provisions (Legal Metrology Act, 2009)</div>
+          <p>Sale or distribution of non-compliant packaged commodities attracts penalties under <strong>Section 36(1)</strong>: fine up to <strong>₹25,000</strong> for the first offence, up to <strong>₹50,000</strong> for the second offence, and up to <strong>₹1,00,000</strong> or imprisonment (up to 1 year) for subsequent offences.</p>
+        </div>
+      </div><!-- /page-amendments -->
+
       </main><!-- /main-content -->
     </div><!-- /workspace-layout -->
   </div><!-- /view-workspace -->
+
+  <!-- ╔══════════════════════════════════════════════════════╗ -->
+  <!-- ║  UPLOAD TO HIGHER OFFICIALS SUCCESS POP-UP MODAL    ║ -->
+  <!-- ╚══════════════════════════════════════════════════════╝ -->
+  <div id="modal-upload-success" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-label="Upload Confirmation">
+    <div class="modal-box" style="max-width:460px; text-align:center;">
+      <div class="modal-header" style="background:#166534;">
+        <div class="modal-title">Uploaded Successfully</div>
+        <button type="button" id="btn-close-upload-success" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:24px 20px;">
+        <div style="width:54px; height:54px; border-radius:50%; background:#DCFCE7; color:#166534; font-size:28px; font-weight:900; display:flex; align-items:center; justify-content:center; margin:0 auto 12px;">✓</div>
+        <h3 style="margin:0 0 8px; color:var(--text-dark); font-size:18px;">Report Uploaded to Higher Officials</h3>
+        <p id="upload-success-msg" style="margin:0 0 16px; color:var(--text-muted); font-size:13.5px; line-height:1.5;">
+          Your inspection report has been officially forwarded and saved in the database.
+        </p>
+        <div style="background:var(--bg-subtle); border:1px solid var(--border-lt); border-radius:8px; padding:10px 14px; text-align:left; font-size:12.5px; margin-bottom:18px;">
+          <div><strong>Reference ID:</strong> <span id="upload-success-ref">—</span></div>
+          <div><strong>Authority:</strong> <span id="upload-success-auth">—</span></div>
+          <div><strong>Officer:</strong> <span id="upload-success-officer">—</span></div>
+        </div>
+        <div style="display:flex; justify-content:center; gap:10px;">
+          <button type="button" id="btn-upload-ok" class="btn btn-primary">OK</button>
+          <button type="button" id="btn-upload-view-history" class="btn btn-outline">View Inspector History</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ╔══════════════════════════════════════════════════════╗ -->
+  <!-- ║  NEW INSPECTOR REGISTRATION MODAL (DOC VERIFICATION) ║ -->
+  <!-- ╚══════════════════════════════════════════════════════╝ -->
+  <div id="modal-register" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-label="New Inspector Registration Portal">
+    <div class="modal-box" style="max-width:560px;">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">New Inspector Registration &amp; Document Verification</div>
+          <div style="font-size:12px; color:#CBD5E1; margin-top:2px;">Submit your official credentials &amp; Government ID for DoCA Admin verification</div>
+        </div>
+        <button type="button" id="btn-close-register" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="reg-success-box" style="display:none; background:#F0FDF4; border:1px solid #86EFAC; color:#166534; padding:12px 14px; border-radius:8px; font-size:13px; margin-bottom:12px;"></div>
+        <div id="reg-error-box" style="display:none; background:#FEF2F2; border:1px solid #FCA5A5; color:#991B1B; padding:10px 12px; border-radius:8px; font-size:12.5px; margin-bottom:12px;"></div>
+        <form id="register-form">
+          <div class="form-grid-2col" style="gap:12px;">
+            <div class="form-field">
+              <label for="reg-name">Full Name <span class="required-star">*</span></label>
+              <input type="text" id="reg-name" placeholder="e.g. Sh. Amit Verma" required>
+            </div>
+            <div class="form-field">
+              <label for="reg-email">Official Email <span class="required-star">*</span></label>
+              <input type="email" id="reg-email" placeholder="e.g. amit.verma@gov.in" required>
+            </div>
+            <div class="form-field">
+              <label for="reg-phone">Phone Number <span class="required-star">*</span></label>
+              <input type="tel" id="reg-phone" placeholder="e.g. 9876543210" required>
+            </div>
+            <div class="form-field">
+              <label for="reg-emp-id">Employee / LMO Badge ID <span class="required-star">*</span></label>
+              <input type="text" id="reg-emp-id" placeholder="e.g. LMO-DL-2026-412" required>
+            </div>
+            <div class="form-field form-full">
+              <label for="reg-zone">Assigned Zone / State <span class="required-star">*</span></label>
+              <select id="reg-zone" required>
+                <option>Delhi — Central Enforcement Zone</option>
+                <option>Maharashtra — Zone 1 (Mumbai HQ)</option>
+                <option>Karnataka — Bengaluru Urban Zone</option>
+                <option>Uttar Pradesh — West Zone</option>
+                <option>Tamil Nadu — Chennai Zone</option>
+              </select>
+            </div>
+            <div class="form-field form-full">
+              <label for="reg-doc">Upload Verification Document (Govt ID / Appointment Letter — PDF, JPG, PNG) <span class="required-star">*</span></label>
+              <input type="file" id="reg-doc" accept=".pdf,.jpg,.jpeg,.png" required>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+            <button type="button" id="btn-cancel-register" class="btn btn-ghost">Cancel</button>
+            <button type="submit" id="btn-submit-register" class="btn btn-primary">Submit Documents for Verification</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <!-- ╔══════════════════════════════════════════════════════╗ -->
   <!-- ║  GAZETTE MODAL — 2026 Amendment Quick Reference     ║ -->
@@ -1516,7 +1724,7 @@
             <li><a href="javascript:void(0)">State Controllers</a></li>
             <li><a href="javascript:void(0)">Inspection Circulars</a></li>
             <li><a href="javascript:void(0)">Penalty Provisions</a></li>
-            <li><a href="javascript:void(0)">Case Repository</a></li>
+            <li><a href="javascript:void(0)" onclick="window.portalApp && window.portalApp.showPage('history')">Inspector History</a></li>
           </ul>
         </div>
         <div>
@@ -1543,7 +1751,7 @@
 
   <script src="emblem_b64.js"></script>
   <script src="html2pdf.bundle.min.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=7"></script>
 
 </body>
 </html>

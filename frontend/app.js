@@ -1,8 +1,9 @@
 // Legal Metrology Inspector Portal (DoCA, Govt. of India)
 // Frontend Application Logic — FSSAI-inspired UI · 2026 Updated Rules Engine
 
-import { LEGAL_METROLOGY_RULES_2026 } from './rules2026.js';
-import { SAMPLE_PRODUCTS }            from './sampleData.js';
+import { LEGAL_METROLOGY_RULES_2026 } from './rules2026.js?v=5';
+import { SAMPLE_PRODUCTS }            from './sampleData.js?v=5';
+import { applyFullPageLanguage }      from './i18n.js?v=5';
 
 class LegalMetrologyPortalApp {
   constructor() {
@@ -14,9 +15,19 @@ class LegalMetrologyPortalApp {
     this.productData    = { name:'', category:'', batchId:'', qty:'', notes:'' };
     this.activeChecks   = null;
     this.evaluation     = null;
+    this.apiBase        = 'http://localhost:8000';
+    this.apiOnline      = false;
+    this.isLoggedIn     = false;
+    this.currentOfficer = { name: 'Sh. Rajesh Sharma', role: 'Senior Inspector · Delhi Central' };
+    this.currentScanId  = null;
+    this.historyItems   = [];
+    this.lastBackendReport = null;
 
     this._bindElements();
     this._bindEvents();
+    this._initAccessibilityAndI18n();
+    this._checkBackendHealth();
+    this._loadHistory();
   }
 
   /* ── Element refs ─────────────────────────────────────────── */
@@ -61,7 +72,30 @@ class LegalMetrologyPortalApp {
     this.pBatch      = document.getElementById('p-batch');
     this.pQty        = document.getElementById('p-qty');
     this.pNotes      = document.getElementById('p-notes');
+    this.pShape      = document.getElementById('p-shape');
+    this.pWidth      = document.getElementById('p-width');
+    this.pHeight     = document.getElementById('p-height');
+    this.pCircumf    = document.getElementById('p-circumference');
+    this.pImported   = document.getElementById('p-imported');
+    this.pCurved     = document.getElementById('p-curved');
+    this.btnSubmitVerify = document.getElementById('btn-submit-verify');
     this.btnBackS1   = document.getElementById('btn-back-s1');
+
+    // API status & OCR Evidence
+    this.apiStatusBadge   = document.getElementById('api-status-badge');
+    this.apiStatusText    = document.getElementById('api-status-text');
+    this.ocrEvidencePanel = document.getElementById('ocr-evidence-panel');
+    this.ocrCalibNote     = document.getElementById('ocr-calibration-note');
+    this.ocrEnginePill    = document.getElementById('ocr-engine-pill');
+    this.ocrPreviewImg    = document.getElementById('ocr-preview-img');
+    this.ocrBboxSvg       = document.getElementById('ocr-bbox-svg');
+    this.ocrLegend        = document.getElementById('ocr-legend');
+    this.ocrRawText       = document.getElementById('ocr-raw-text');
+    this.saveStatusPill   = document.getElementById('save-status-pill');
+    this.escalationTarget = document.getElementById('escalation-target');
+    this.btnUploadHigher  = document.getElementById('btn-upload-higher');
+    this.historyListWrap  = document.getElementById('history-list-wrap');
+    this.sidebarHistoryCount = document.getElementById('sidebar-history-count');
 
     // Step 3
     this.resultBanner  = document.getElementById('result-banner');
@@ -169,48 +203,142 @@ class LegalMetrologyPortalApp {
       this.modalGazette.style.display = 'flex';
     });
 
-    // Home links
+    // Home links — always navigates back to the Home page and scrolls to top
     const goHome = () => {
       closeDrawer();
       this.viewLogin.style.display = 'block';
       this.viewWorkspace.style.display = 'none';
+      const notice = document.getElementById('login-history-notice');
+      if (notice) notice.style.display = 'none';
       document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
       document.getElementById('nav-link-home')?.classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     document.getElementById('nav-link-home')?.addEventListener('click', goHome);
     document.getElementById('drawer-link-home')?.addEventListener('click', goHome);
 
-    // Inspection Desk links
-    const goInspection = () => {
+    // Inspector History links — ONLY accessible when logged in
+    const goHistory = () => {
       closeDrawer();
-      this._login('Sh. Rajesh Sharma', 'Senior Inspector · Delhi Central');
+      if (!this.isLoggedIn) {
+        goHome();
+        const notice = document.getElementById('login-history-notice');
+        if (notice) notice.style.display = 'block';
+        document.getElementById('officer-id')?.focus();
+        return;
+      }
+      this.viewLogin.style.display = 'none';
+      this.viewWorkspace.style.display = 'block';
+      this.showPage('history');
       document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-      document.getElementById('nav-link-inspection')?.classList.add('active');
+      document.getElementById('nav-link-history')?.classList.add('active');
     };
-    document.getElementById('nav-link-inspection')?.addEventListener('click', goInspection);
-    document.getElementById('drawer-link-inspection')?.addEventListener('click', goInspection);
+    document.getElementById('nav-link-history')?.addEventListener('click', goHistory);
+    document.getElementById('drawer-link-history')?.addEventListener('click', goHistory);
+    document.getElementById('home-card-history')?.addEventListener('click', goHistory);
+    document.getElementById('btn-view-history-from-step3')?.addEventListener('click', goHistory);
+    document.getElementById('btn-refresh-history')?.addEventListener('click', () => this._loadHistory());
+    document.getElementById('btn-new-inspection-from-history')?.addEventListener('click', () => {
+      this.showPage('inspection');
+      this.goToStep(1);
+    });
 
-    // Cases links
-    const goCases = () => {
-      closeDrawer();
-      this._login('Sh. Rajesh Sharma', 'Senior Inspector · Delhi Central');
-      this.showPage('repository');
-      document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-      document.getElementById('nav-link-cases')?.classList.add('active');
-    };
-    document.getElementById('nav-link-cases')?.addEventListener('click', goCases);
-    document.getElementById('drawer-link-cases')?.addEventListener('click', goCases);
+    // Auth (Strict Backend Verification — Only Authorized Inspectors)
+    this.loginForm?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const email    = document.getElementById('officer-id')?.value?.trim() || '';
+      const password = document.getElementById('officer-pass')?.value || '';
+      const zone     = document.getElementById('officer-zone')?.value?.trim() || '';
+      const errBox   = document.getElementById('login-error-box');
+      const submitBtn = document.getElementById('btn-login-submit');
+      if (errBox) errBox.style.display = 'none';
 
-    // Auth
-    this.btnDemoLogin?.addEventListener('click', () => this._login('Sh. Rajesh Sharma', 'Senior Inspector · Delhi Central'));
-    this.loginForm?.addEventListener('submit', e => { e.preventDefault(); this._login('Sh. Rajesh Sharma', 'Senior Inspector · Delhi Central'); });
+      const origText = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Verifying Credentials…';
+      }
+
+      try {
+        const res = await fetch(`${this.apiBase}/api/v1/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, zone })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || 'Invalid email or password.');
+        }
+        const insp = data.inspector;
+        this._login(insp.full_name, insp.zone || zone, insp.email);
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message || 'Unable to verify credentials with backend.';
+          errBox.style.display = 'block';
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origText;
+        }
+      }
+    });
     this.btnLogout?.addEventListener('click', () => this._logout());
 
-    // Accessibility bar
-    document.getElementById('btn-font-dec')?.addEventListener('click', () => { document.documentElement.style.fontSize = '13px'; });
-    document.getElementById('btn-font-norm')?.addEventListener('click', () => { document.documentElement.style.fontSize = '15px'; });
-    document.getElementById('btn-font-inc')?.addEventListener('click', () => { document.documentElement.style.fontSize = '17px'; });
-    document.getElementById('btn-contrast')?.addEventListener('click', () => { document.body.classList.toggle('high-contrast'); });
+    // New Inspector Registration Modal
+    const modalReg = document.getElementById('modal-register');
+    const openReg = () => {
+      if (!modalReg) return;
+      document.getElementById('reg-success-box').style.display = 'none';
+      document.getElementById('reg-error-box').style.display = 'none';
+      modalReg.style.display = 'flex';
+    };
+    const closeReg = () => { if (modalReg) modalReg.style.display = 'none'; };
+    document.getElementById('btn-open-register')?.addEventListener('click', openReg);
+    document.getElementById('btn-close-register')?.addEventListener('click', closeReg);
+    document.getElementById('btn-cancel-register')?.addEventListener('click', closeReg);
+    modalReg?.addEventListener('click', e => { if (e.target === modalReg) closeReg(); });
+
+    document.getElementById('register-form')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const okBox  = document.getElementById('reg-success-box');
+      const errBox = document.getElementById('reg-error-box');
+      const btn    = document.getElementById('btn-submit-register');
+      if (okBox) okBox.style.display = 'none';
+      if (errBox) errBox.style.display = 'none';
+
+      const docInput = document.getElementById('reg-doc');
+      if (!docInput?.files?.length) {
+        if (errBox) { errBox.textContent = 'Please attach your verification document.'; errBox.style.display = 'block'; }
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append('full_name', document.getElementById('reg-name')?.value?.trim() || '');
+      fd.append('email', document.getElementById('reg-email')?.value?.trim() || '');
+      fd.append('phone', document.getElementById('reg-phone')?.value?.trim() || '');
+      fd.append('employee_id', document.getElementById('reg-emp-id')?.value?.trim() || '');
+      fd.append('zone', document.getElementById('reg-zone')?.value || '');
+      fd.append('document', docInput.files[0]);
+
+      if (btn) { btn.disabled = true; btn.textContent = 'Submitting Documents…'; }
+      try {
+        const res = await fetch(`${this.apiBase}/api/v1/auth/register`, { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Registration submission failed.');
+        if (okBox) {
+          okBox.innerHTML = `<strong>Submitted for Verification!</strong> Reference ID: <strong>${data.reg_id}</strong>. Your documents have been queued for DoCA Admin approval.`;
+          okBox.style.display = 'block';
+        }
+        e.target.reset();
+      } catch (err) {
+        if (errBox) { errBox.textContent = err.message; errBox.style.display = 'block'; }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Documents for Verification'; }
+      }
+    });
+
+    // Accessibility bar (A-, A, A+, Dark/Day mode) & Language toggle (handled in _initAccessibilityAndI18n)
 
     // Gazette modal — header button + sidebar button
     this.btnOpenGazette?.addEventListener('click', () => { this.modalGazette.style.display = 'flex'; });
@@ -240,19 +368,27 @@ class LegalMetrologyPortalApp {
     this.btnBackS1  .addEventListener('click', () => this.goToStep(1));
     this.productForm.addEventListener('submit', e => { e.preventDefault(); this._saveProduct(); this._runVerification(); });
 
-    // Result actions — Pure PDF Generation
+    // Result actions — Pure PDF Generation & Escalation to Higher Officials
     this.btnDlPass   .addEventListener('click', () => this.downloadReportPDF());
     this.btnPrintFail.addEventListener('click', () => this.downloadReportPDF());
-    this.btnComplaint.addEventListener('click', () => {
-      const ref = `DoCA/LM/2026/${Math.floor(10000+Math.random()*90000)}`;
-      this._showToast('complaint', `Complaint registered successfully. Official Show-Cause Notice forwarded to Central Enforcement Cell (DoCA). Reference ID: <strong>${ref}</strong>`);
-      this.btnComplaint.disabled = true;
-    });
+    this.btnUploadHigher?.addEventListener('click', () => this._escalateCurrentReport());
+    this.btnComplaint.addEventListener('click', () => this._escalateCurrentReport());
     this.btnIgnore.addEventListener('click', () => {
       this._showToast('ignored', 'Case archived as "Ignored / No Further Action" on officer record. Case closed.');
       this.btnIgnore.disabled = true;
     });
     this.btnReverify.addEventListener('click', () => this._reverify());
+
+    // Upload Success Modal handlers
+    const modalUpload = document.getElementById('modal-upload-success');
+    const closeUpload = () => { if (modalUpload) modalUpload.style.display = 'none'; };
+    document.getElementById('btn-close-upload-success')?.addEventListener('click', closeUpload);
+    document.getElementById('btn-upload-ok')?.addEventListener('click', closeUpload);
+    document.getElementById('btn-upload-view-history')?.addEventListener('click', () => {
+      closeUpload();
+      this.showPage('history');
+    });
+    modalUpload?.addEventListener('click', e => { if (e.target === modalUpload) closeUpload(); });
 
     // Contact form send
     const btnSendContact = document.getElementById('btn-send-contact');
@@ -273,26 +409,77 @@ class LegalMetrologyPortalApp {
   }
 
   /* ── Auth ─────────────────────────────────────────────────── */
-  _login(name, role) {
+  openInspectionOrPromptLogin() {
+    if (this.isLoggedIn) {
+      this.viewLogin.style.display = 'none';
+      this.viewWorkspace.style.display = 'block';
+      this.showPage('inspection');
+      this.goToStep(1);
+      return;
+    }
+    const notice = document.getElementById('login-history-notice');
+    if (notice) {
+      notice.textContent = 'Please sign in with your authorized Inspector Email & Password to start an inspection.';
+      notice.style.display = 'block';
+    }
+    document.getElementById('officer-id')?.focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  _login(name, role, email = '') {
+    this.isLoggedIn = true;
+    this.currentOfficer = { name, role, email };
     this.viewLogin.style.display     = 'none';
     this.viewWorkspace.style.display = 'block';
 
-    // Show officer chip in header
+    // Show officer chip & Inspector History nav links
     this.officerChip.style.display = 'flex';
+    const navHist = document.getElementById('nav-link-history');
+    const drwHist = document.getElementById('drawer-link-history');
+    const notice  = document.getElementById('login-history-notice');
+    if (navHist) navHist.style.display = '';
+    if (drwHist) drwHist.style.display = '';
+    if (notice)  notice.style.display = 'none';
+
     document.getElementById('officer-display-name').textContent = name;
     document.getElementById('officer-display-role').textContent = role;
-    document.getElementById('officer-avatar-initials').textContent =
-      name.split(' ').filter(p => /^[A-Z]/.test(p)).slice(0,2).map(p=>p[0]).join('');
+    const initials = name.split(' ').filter(p => /^[A-Z]/.test(p)).slice(0,2).map(p=>p[0]).join('') || 'IN';
+    document.getElementById('officer-avatar-initials').textContent = initials;
 
-    this.navBadge.style.display = 'inline-flex';
+    // Sync sidebar, drawer, and PDF report officer identity
+    const sbName = document.getElementById('sidebar-officer-name');
+    const sbMeta = document.getElementById('sidebar-officer-meta');
+    const drwName = document.getElementById('drawer-officer-name');
+    const drwRole = document.getElementById('drawer-officer-role');
+    const drwAv   = document.getElementById('drawer-officer-avatar');
+    const repOff  = document.getElementById('rep-officer');
+    if (sbName)  sbName.textContent  = name;
+    if (sbMeta)  sbMeta.textContent  = role;
+    if (drwName) drwName.textContent = name;
+    if (drwRole) drwRole.textContent = role;
+    if (drwAv)   drwAv.textContent   = initials;
+    if (repOff)  repOff.textContent  = `${name} (${role})`;
+
+    if (this.navBadge) this.navBadge.style.display = 'inline-flex';
+    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+    document.getElementById('nav-link-home')?.classList.add('active');
+    this._checkBackendHealth();
+    this._loadHistory();
+    this.showPage('inspection');
     this.goToStep(1);
   }
 
   _logout() {
+    this.isLoggedIn = false;
     this.viewLogin.style.display     = 'block';
     this.viewWorkspace.style.display = 'none';
     this.officerChip.style.display   = 'none';
-    this.navBadge.style.display      = 'none';
+    if (this.navBadge) this.navBadge.style.display      = 'none';
+    const navHist = document.getElementById('nav-link-history');
+    const drwHist = document.getElementById('drawer-link-history');
+    if (navHist) navHist.style.display = 'none';
+    if (drwHist) drwHist.style.display = 'none';
+    this.historyItems   = [];
     this.iterationCount = 1;
     this.uploadedFiles  = [];
     this.activeChecks   = null;
@@ -308,7 +495,7 @@ class LegalMetrologyPortalApp {
       const ext = '.' + f.name.split('.').pop().toLowerCase();
       if (!allowed.includes(ext)) { rejected.push(f.name); return; }
       if (!this.uploadedFiles.some(u => u.name === f.name)) {
-        const fileObj = { name: f.name, size: this._fmtSize(f.size), ext: ext.replace('.','').toUpperCase() };
+        const fileObj = { name: f.name, size: this._fmtSize(f.size), ext: ext.replace('.','').toUpperCase(), rawFile: f };
         if (['.jpg','.jpeg','.png'].includes(ext)) {
           const reader = new FileReader();
           reader.onload = e => {
@@ -483,7 +670,13 @@ class LegalMetrologyPortalApp {
   /* ── Page Navigation (sidebar) ────────────────────────────── */
   showPage(page) {
     this.currentPage = page;
-    const pages = { inspection:'page-inspection', about:'page-about', contact:'page-contact' };
+    const pages = {
+      inspection: 'page-inspection',
+      history: 'page-history',
+      amendments: 'page-amendments',
+      about: 'page-about',
+      contact: 'page-contact'
+    };
     Object.entries(pages).forEach(([key, id]) => {
       const el = document.getElementById(id);
       if (el) el.style.display = (key === page) ? 'block' : 'none';
@@ -494,11 +687,15 @@ class LegalMetrologyPortalApp {
     if (hero) hero.style.display = (page === 'inspection') ? 'block' : 'none';
 
     // Sidebar active states
-    ['nav-inspection','nav-about','nav-contact'].forEach(id => {
+    ['nav-inspection','nav-history','nav-amendments','nav-about','nav-contact'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.remove('active');
     });
-    const activeNavId = page === 'inspection' ? 'nav-inspection' : page === 'about' ? 'nav-about' : 'nav-contact';
+    const activeNavId =
+      page === 'inspection' ? 'nav-inspection' :
+      page === 'history'    ? 'nav-history' :
+      page === 'amendments' ? 'nav-amendments' :
+      page === 'about'      ? 'nav-about' : 'nav-contact';
     const activeEl = document.getElementById(activeNavId);
     if (activeEl) activeEl.classList.add('active');
 
@@ -506,23 +703,271 @@ class LegalMetrologyPortalApp {
     const bcSection = document.getElementById('bc-section');
     const bcCurrent = document.getElementById('bc-current-step');
     if (bcSection && bcCurrent) {
-      if (page === 'inspection') { bcSection.textContent = 'Inspection Desk'; }
+      if (page === 'inspection') { bcSection.textContent = 'Product Inspection'; }
+      else if (page === 'history') { bcSection.textContent = 'Inspector Workbench'; bcCurrent.textContent = 'Inspector History'; }
+      else if (page === 'amendments') { bcSection.textContent = 'Portal Information'; bcCurrent.textContent = 'Amendments History'; }
       else if (page === 'about') { bcSection.textContent = 'Portal Information'; bcCurrent.textContent = 'About Us'; }
       else if (page === 'contact') { bcSection.textContent = 'Portal Information'; bcCurrent.textContent = 'Contact Us'; }
+    }
+
+    if (page === 'history') {
+      this._loadHistory();
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /* ── Accessibility (A-/A/A+, Dark/Day) & Language (EN/HI) ─── */
+  _initAccessibilityAndI18n() {
+    // 1. Font Scale (uses CSS zoom so px-based government layout scales cleanly)
+    const btnDec  = document.getElementById('btn-font-dec');
+    const btnNorm = document.getElementById('btn-font-norm');
+    const btnInc  = document.getElementById('btn-font-inc');
+    let fontScale = parseFloat(localStorage.getItem('lm_font_scale') || '1');
+    if (Number.isNaN(fontScale) || fontScale < 0.8 || fontScale > 1.3) fontScale = 1;
+
+    const applyFontScale = (scale) => {
+      fontScale = Math.min(1.25, Math.max(0.85, Math.round(scale * 100) / 100));
+      document.body.style.zoom = String(fontScale);
+      localStorage.setItem('lm_font_scale', String(fontScale));
+      [btnDec, btnNorm, btnInc].forEach(b => b?.classList.remove('active'));
+      if (fontScale < 0.98) btnDec?.classList.add('active');
+      else if (fontScale > 1.02) btnInc?.classList.add('active');
+      else btnNorm?.classList.add('active');
+    };
+    applyFontScale(fontScale);
+
+    btnDec?.addEventListener('click', () => applyFontScale(fontScale - 0.08));
+    btnNorm?.addEventListener('click', () => applyFontScale(1.0));
+    btnInc?.addEventListener('click', () => applyFontScale(fontScale + 0.08));
+
+    // 2. Dark / Day Mode Toggle
+    const btnContrast = document.getElementById('btn-contrast');
+    const applyTheme = (isDark) => {
+      document.body.classList.toggle('dark-mode', isDark);
+      document.body.classList.toggle('high-contrast', isDark);
+      localStorage.setItem('lm_dark_mode', isDark ? '1' : '0');
+      if (btnContrast) {
+        btnContrast.classList.toggle('active', isDark);
+        btnContrast.textContent = isDark ? '☀' : '◑';
+        btnContrast.title = isDark ? 'Switch to Day Mode' : 'Switch to Dark / High-Contrast Mode';
+      }
+    };
+    applyTheme(localStorage.getItem('lm_dark_mode') === '1');
+    btnContrast?.addEventListener('click', () => {
+      applyTheme(!document.body.classList.contains('dark-mode'));
+    });
+
+    // 3. English <-> Hindi Language Toggle (Full-Site DOM Translation)
+    const btnEn = document.getElementById('lang-en');
+    const btnHi = document.getElementById('lang-hi');
+
+    const applyLang = (lang) => {
+      this.currentLang = lang;
+      localStorage.setItem('lm_lang', lang);
+      btnEn?.classList.toggle('active', lang === 'en');
+      btnHi?.classList.toggle('active', lang === 'hi');
+      applyFullPageLanguage(lang);
+    };
+
+    const savedLang = localStorage.getItem('lm_lang') || 'en';
+    applyLang(savedLang);
+    btnEn?.addEventListener('click', () => applyLang('en'));
+    btnHi?.addEventListener('click', () => applyLang('hi'));
+  }
+
+  /* ── Backend Health Check ─────────────────────────────────── */
+  async _checkBackendHealth() {
+    if (!this.apiStatusBadge || !this.apiStatusText) return;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2000);
+      const res = await fetch(`${this.apiBase}/health`, { signal: controller.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        this.apiOnline = true;
+        this.apiStatusBadge.className = 'api-status-badge online';
+        this.apiStatusText.textContent = 'OCR Engine Connected';
+        if (this.currentLang === 'hi') applyFullPageLanguage('hi');
+        return;
+      }
+    } catch {
+      // Backend offline — fall back to client-side demo mode
+    }
+    this.apiOnline = false;
+    this.apiStatusBadge.className = 'api-status-badge offline';
+    this.apiStatusText.textContent = 'Demo Mode (OCR Offline)';
+    if (this.currentLang === 'hi') applyFullPageLanguage('hi');
+  }
+
   /* ── Verification ─────────────────────────────────────────── */
-  _runVerification() {
+  async _runVerification() {
+    const imageFiles = (this.uploadedFiles || []).filter(f => f.rawFile && f.ext !== 'PDF');
+    this.lastBackendReport = null;
+
+    if (imageFiles.length > 0) {
+      const origBtnHtml = this.btnSubmitVerify ? this.btnSubmitVerify.innerHTML : '';
+      if (this.btnSubmitVerify) {
+        this.btnSubmitVerify.disabled = true;
+        this.btnSubmitVerify.innerHTML = `<svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-dasharray="32" stroke-dashoffset="12"/></svg> Scanning Label via OCR…`;
+      }
+
+      try {
+        const report = await this._scanWithBackend(imageFiles);
+        this.lastBackendReport = report;
+        this.evaluation = this._mapBackendReportToEvaluation(report);
+        this.apiOnline = true;
+        if (this.apiStatusBadge) {
+          this.apiStatusBadge.className = 'api-status-badge online';
+          this.apiStatusText.textContent = 'OCR Engine Connected';
+        }
+        this._renderResult(this.evaluation);
+        this._renderOcrEvidence(report);
+        this.goToStep(3);
+        this.sessionCount++;
+        if (this.sidebarSessionCount) this.sidebarSessionCount.textContent = `${this.sessionCount} check${this.sessionCount!==1?'s':''}`;
+        return;
+      } catch (err) {
+        console.warn('FastAPI OCR scan failed, falling back to local rules engine:', err);
+        this._showAlert('warn', `OCR backend unreachable or returned an error (${err.message}). Showing local prototype rule evaluation.`);
+      } finally {
+        if (this.btnSubmitVerify) {
+          this.btnSubmitVerify.disabled = false;
+          this.btnSubmitVerify.innerHTML = origBtnHtml;
+        }
+      }
+    }
+
+    // Fallback / Sample Product / PDF mode
     if (!this.activeChecks) this.activeChecks = this._defaultChecks();
     this.evaluation = LEGAL_METROLOGY_RULES_2026.evaluateProductCompliance(this.productData, this.activeChecks);
     this._renderResult(this.evaluation);
+    this._renderOcrEvidence(null);
     this.goToStep(3);
     // Update session counter
     this.sessionCount++;
     if (this.sidebarSessionCount) this.sidebarSessionCount.textContent = `${this.sessionCount} check${this.sessionCount!==1?'s':''}`;
+  }
+
+  async _scanWithBackend(imageFiles) {
+    const fd = new FormData();
+    const shape = this.pShape?.value || 'rectangular';
+    const isCurved = Boolean(this.pCurved?.checked) || shape === 'cylindrical';
+    const isImported = Boolean(this.pImported?.checked);
+
+    if (this.pWidth?.value)    fd.append('panel_width_cm', this.pWidth.value);
+    if (this.pHeight?.value)   fd.append('panel_height_cm', this.pHeight.value);
+    if (this.pCircumf?.value)  fd.append('circumference_cm', this.pCircumf.value);
+    fd.append('package_shape', shape);
+    fd.append('is_imported', String(isImported));
+
+    let endpoint = `${this.apiBase}/api/v1/inspections/scan`;
+    if (imageFiles.length === 1) {
+      fd.append('file', imageFiles[0].rawFile);
+      fd.append('is_curved', String(isCurved));
+    } else {
+      endpoint = `${this.apiBase}/api/v1/inspections/scan-multi`;
+      const panelNames = ['front_pdp', 'back_panel', 'side_1', 'side_2'];
+      const usedNames = imageFiles.map((_, idx) => panelNames[idx] || `panel_${idx + 1}`);
+      imageFiles.forEach(f => fd.append('files', f.rawFile));
+      fd.append('panel_names_json', JSON.stringify(usedNames));
+      fd.append('curved_flags_json', JSON.stringify(imageFiles.map(() => isCurved)));
+    }
+
+    const res = await fetch(endpoint, { method: 'POST', body: fd });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || `HTTP ${res.status}`);
+    }
+    return res.json();
+  }
+
+  _mapBackendReportToEvaluation(report) {
+    const fields = report.fields || [];
+    const violations = (report.violations || []).map(v => {
+      const matchedField = fields.find(f => f.field_key === v.field_key);
+      return {
+        ruleNo: v.rule_code || 'LMPC-RULE',
+        penaltySection: `${v.severity || 'MAJOR'} · ${v.statutory_citation || 'LM Act 2009 Sec 36'}`,
+        title: v.title,
+        detectedText: matchedField?.value ? `${matchedField.value}${matchedField.panel ? ` (${matchedField.panel})` : ''}` : 'Not detected on scanned label',
+        reason: v.description
+      };
+    });
+
+    const violatedKeys = new Set((report.violations || []).map(v => v.field_key));
+    const passedDeclarations = fields
+      .filter(f => f.found && !violatedKeys.has(f.field_key))
+      .map(f => ({
+        ruleNo: f.field_key.toUpperCase().replace(/_/g, ' '),
+        title: f.label,
+        detectedText: `${f.value || 'Detected'}${f.estimated_height_mm ? ` · Est. ${f.estimated_height_mm} mm` : ''}${f.confidence ? ` (${Math.round(f.confidence * 100)}% conf.)` : ''}`
+      }));
+
+    return {
+      isPass: report.status === 'COMPLIANT',
+      score: typeof report.compliance_score === 'number' ? report.compliance_score : 0,
+      violations,
+      passedDeclarations
+    };
+  }
+
+  _renderOcrEvidence(report) {
+    if (!this.ocrEvidencePanel) return;
+    if (!report) {
+      this.ocrEvidencePanel.style.display = 'none';
+      return;
+    }
+
+    this.ocrEvidencePanel.style.display = 'block';
+    const calib = report.pdp_calibration || {};
+    if (this.ocrCalibNote) {
+      this.ocrCalibNote.textContent = calib.min_required_font_mm
+        ? `PDP Area: ${calib.pdp_area_cm2} cm² · Min Rule 7 Font Height: ${calib.min_required_font_mm} mm`
+        : (calib.note || 'Extracted via FastAPI + OpenCV/Tesseract Pipeline');
+    }
+    if (this.ocrEnginePill) {
+      this.ocrEnginePill.textContent = report.panels_scanned
+        ? `MULTI-PANEL (${report.panels_scanned.length})`
+        : 'LIVE OCR';
+    }
+    if (this.ocrRawText) {
+      this.ocrRawText.textContent = report.raw_text || '(No text extracted)';
+    }
+
+    const fields = report.fields || [];
+    if (this.ocrLegend) {
+      this.ocrLegend.innerHTML = fields.map(f => `
+        <span class="ocr-legend-chip ${f.found ? 'found' : 'missing'}">
+          ${f.found ? '✓' : '✕'} ${f.label}
+        </span>`).join('');
+    }
+
+    if (this.ocrPreviewImg && this.ocrBboxSvg) {
+      this.ocrPreviewImg.src = this.uploadedImagePreview || '';
+      const dims = report.image_dimensions_px;
+      this.ocrBboxSvg.innerHTML = '';
+      if (dims && dims.width && dims.height) {
+        this.ocrBboxSvg.setAttribute('viewBox', `0 0 ${dims.width} ${dims.height}`);
+        const violatedKeys = new Set((report.violations || []).map(v => v.field_key));
+        fields.forEach(f => {
+          if (!f.found || !Array.isArray(f.bbox) || f.bbox.length < 4) return;
+          const [x, y, w, h] = f.bbox;
+          const isWarn = violatedKeys.has(f.field_key);
+          const stroke = isWarn ? '#DC2626' : '#16A34A';
+          const fill   = isWarn ? 'rgba(220,38,38,0.14)' : 'rgba(22,163,74,0.14)';
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', x);
+          rect.setAttribute('y', y);
+          rect.setAttribute('width', w);
+          rect.setAttribute('height', h);
+          rect.setAttribute('fill', fill);
+          rect.setAttribute('stroke', stroke);
+          rect.setAttribute('stroke-width', Math.max(2, Math.round(dims.width / 240)));
+          this.ocrBboxSvg.appendChild(rect);
+        });
+      }
+    }
   }
 
   _defaultChecks() {
@@ -599,8 +1044,212 @@ class LegalMetrologyPortalApp {
         </div>
       </div>`).join('');
 
-    // Synchronize all official report fields
+    // Synchronize all official report fields & save to backend history
     this._syncReportFields(ev);
+    this.savePromise = this._saveReportToBackend(ev);
+    if (this.currentLang === 'hi') applyFullPageLanguage('hi');
+  }
+
+  async _saveReportToBackend(ev) {
+    if (!ev) return null;
+    if (this.saveStatusPill) {
+      this.saveStatusPill.className = 'save-status-pill saving';
+      this.saveStatusPill.textContent = 'Saving to Database…';
+    }
+    if (this.btnUploadHigher) {
+      this.btnUploadHigher.disabled = false;
+      this.btnUploadHigher.textContent = 'Upload Report to Higher Officials';
+    }
+
+    const scanId = this.lastBackendReport?.scan_id || this.currentScanId || `insp-${Date.now()}`;
+    this.currentScanId = scanId;
+    const caseRef = (this.repCaseNum?.textContent || '').replace('CASE-REF:', '').trim() || `LM-2026-${Math.floor(10000+Math.random()*90000)}`;
+
+    const payload = {
+      scan_id: scanId,
+      case_ref: caseRef,
+      officer_name: this.currentOfficer.name,
+      officer_zone: this.currentOfficer.role,
+      product_name: this.productData.name || 'Packaged Commodity',
+      category: this.productData.category || 'FMCG / Packaged Goods',
+      batch_id: this.productData.batchId || 'BATCH-2026-REG',
+      declared_qty: this.productData.qty || '—',
+      notes: this.productData.notes || '',
+      status: ev.isPass ? 'COMPLIANT' : 'NON_COMPLIANT',
+      compliance_score: Math.round(ev.score || 0),
+      attempt: this.iterationCount,
+      image_url: this.lastBackendReport?.image_url || null,
+      report_data: {
+        evaluation: ev,
+        backend_report: this.lastBackendReport || null
+      }
+    };
+
+    try {
+      const res = await fetch(`${this.apiBase}/api/v1/inspections/reports`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const saved = await res.json();
+      this.currentScanId = saved.scan_id;
+      if (this.saveStatusPill) {
+        this.saveStatusPill.className = 'save-status-pill';
+        this.saveStatusPill.textContent = `Saved in Database (${saved.case_ref})`;
+      }
+      await this._loadHistory();
+      return saved;
+    } catch (err) {
+      if (this.saveStatusPill) {
+        this.saveStatusPill.className = 'save-status-pill offline';
+        this.saveStatusPill.textContent = `Save Error (${err.message})`;
+      }
+      return null;
+    }
+  }
+
+  async _escalateCurrentReport(targetScanId = null) {
+    if (!targetScanId && this.savePromise) {
+      await this.savePromise;
+    }
+    const scanId = targetScanId || this.currentScanId;
+    const authority = this.escalationTarget?.value || 'Central Enforcement Cell (DoCA)';
+    if (!scanId) {
+      this._showToast('complaint', 'Please complete an inspection first.');
+      return;
+    }
+
+    try {
+      const res = await fetch(`${this.apiBase}/api/v1/inspections/${encodeURIComponent(scanId)}/escalate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          target_authority: authority,
+          remarks: this.productData?.notes || 'Submitted by inspecting officer via Legal Metrology Portal.'
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const updated = await res.json();
+
+      // Show unmistakable Uploaded Successfully pop-up modal
+      const modalUpload = document.getElementById('modal-upload-success');
+      if (modalUpload) {
+        document.getElementById('upload-success-ref').textContent = updated.escalation_ref || 'DoCA/LM/2026';
+        document.getElementById('upload-success-auth').textContent = authority;
+        document.getElementById('upload-success-officer').textContent = this.currentOfficer.name;
+        modalUpload.style.display = 'flex';
+      }
+
+      this._showToast('complaint', `Report uploaded to <strong>${authority}</strong>. Official Reference ID: <strong>${updated.escalation_ref}</strong>`);
+      if (!targetScanId) {
+        if (this.btnComplaint) this.btnComplaint.disabled = true;
+        if (this.btnUploadHigher) {
+          this.btnUploadHigher.disabled = true;
+          this.btnUploadHigher.textContent = `Uploaded (${updated.escalation_ref})`;
+        }
+      }
+      await this._loadHistory();
+    } catch (err) {
+      this._showToast('complaint', `Upload failed: ${err.message}`);
+    }
+  }
+
+  async _loadHistory() {
+    if (!this.isLoggedIn) {
+      this.historyItems = [];
+      if (this.sidebarHistoryCount) this.sidebarHistoryCount.textContent = '0';
+      return;
+    }
+    try {
+      const officerParam = encodeURIComponent(this.currentOfficer.name || '');
+      const res = await fetch(`${this.apiBase}/api/v1/inspections/history?officer_name=${officerParam}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      this.historyItems = data.items || [];
+      if (this.sidebarHistoryCount) {
+        this.sidebarHistoryCount.textContent = String(this.historyItems.length);
+      }
+      this._renderHistory(this.historyItems);
+    } catch {
+      if (this.historyListWrap) {
+        this.historyListWrap.innerHTML = `<div class="history-empty">Could not load history — ensure the FastAPI backend is running on <code>http://localhost:8000</code>.</div>`;
+      }
+    }
+  }
+
+  _renderHistory(items) {
+    if (!this.historyListWrap) return;
+    if (!items || items.length === 0) {
+      this.historyListWrap.innerHTML = `<div class="history-empty">No saved inspection reports yet. Complete an inspection to save it to your history.</div>`;
+      return;
+    }
+
+    this.historyListWrap.innerHTML = `<div class="history-grid">` + items.map(item => {
+      const isPass = item.status === 'COMPLIANT';
+      const dt = item.created_at ? new Date(item.created_at).toLocaleString('en-IN') : '—';
+      const escBadge = item.escalated
+        ? `<span class="history-badge escalated">Uploaded: ${item.escalation_ref || 'Higher Officials'}</span>`
+        : '';
+      return `
+        <div class="history-item-card">
+          <div class="history-item-main">
+            <div class="history-item-title">
+              <span>${item.product_name}</span>
+              <span class="history-badge ${isPass ? 'pass' : 'fail'}">${isPass ? 'PASS' : 'FAIL'} · ${item.compliance_score}%</span>
+              ${escBadge}
+            </div>
+            <div class="history-item-meta">
+              Ref: <strong>${item.case_ref}</strong> &bull; Batch: ${item.batch_id} &bull; Qty: ${item.declared_qty} &bull; ${dt}
+            </div>
+          </div>
+          <div class="history-item-actions">
+            <button type="button" class="btn btn-sm btn-outline btn-hist-view" data-scan-id="${item.scan_id}">View / Print PDF</button>
+            ${item.escalated ? '' : `<button type="button" class="btn btn-sm btn-primary btn-hist-escalate" data-scan-id="${item.scan_id}">Upload to Higher Officials</button>`}
+          </div>
+        </div>`;
+    }).join('') + `</div>`;
+
+    this.historyListWrap.querySelectorAll('.btn-hist-view').forEach(btn => {
+      btn.addEventListener('click', () => this._openSavedReport(btn.dataset.scanId));
+    });
+    this.historyListWrap.querySelectorAll('.btn-hist-escalate').forEach(btn => {
+      btn.addEventListener('click', () => this._escalateCurrentReport(btn.dataset.scanId));
+    });
+  }
+
+  async _openSavedReport(scanId) {
+    try {
+      const res = await fetch(`${this.apiBase}/api/v1/inspections/${encodeURIComponent(scanId)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const item = await res.json();
+      this.currentScanId = item.scan_id;
+      this.productData = {
+        name: item.product_name,
+        category: item.category,
+        batchId: item.batch_id,
+        qty: item.declared_qty,
+        notes: item.notes
+      };
+      this.iterationCount = item.attempt || 1;
+      this.lastBackendReport = item.report_data?.backend_report || null;
+      if (item.image_url) {
+        this.uploadedImagePreview = `${this.apiBase}${item.image_url}`;
+      }
+      const ev = item.report_data?.evaluation || { isPass: item.status === 'COMPLIANT', score: item.compliance_score, violations: [], passedDeclarations: [] };
+      this.evaluation = ev;
+      if (this.repCaseNum) this.repCaseNum.textContent = `CASE-REF: ${item.case_ref}`;
+      this.showPage('inspection');
+      this._renderResult(ev);
+      this._renderOcrEvidence(this.lastBackendReport);
+      this.goToStep(3);
+      if (this.saveStatusPill) {
+        this.saveStatusPill.className = 'save-status-pill';
+        this.saveStatusPill.textContent = `Loaded from History (${item.case_ref})`;
+      }
+    } catch (err) {
+      console.error('Failed to open saved report:', err);
+    }
   }
 
   /* ── Synchronize Report Fields ────────────────────────────── */
@@ -621,6 +1270,18 @@ class LegalMetrologyPortalApp {
     if (this.repScore)    this.repScore.textContent    = `${ev.score}% (${ev.passedDeclarations.length}/${ev.passedDeclarations.length + ev.violations.length} Checks Passed)`;
     if (this.repAttempt)  this.repAttempt.textContent  = `Attempt #${this.iterationCount}`;
     if (this.repNotes)    this.repNotes.textContent    = this.productData.notes     || 'Routine market surveillance inspection sample.';
+
+    // Sync Official Report Officer & Signature with logged-in inspector
+    const rawOfficerName = (this.currentOfficer?.name || 'Inspector').replace(/\s*\(Inspector\)\s*$/i, '').trim();
+    const officerZone    = this.currentOfficer?.role || 'Enforcement Zone';
+    const repOff         = document.getElementById('rep-officer');
+    const signCursive    = document.getElementById('rep-sign-cursive');
+    const signName       = document.getElementById('rep-sign-name');
+    const signRole       = document.getElementById('rep-sign-role');
+    if (repOff)      repOff.textContent      = `${rawOfficerName} (${officerZone})`;
+    if (signCursive) signCursive.textContent = rawOfficerName;
+    if (signName)    signName.textContent    = `(${rawOfficerName}, LMO)`;
+    if (signRole)    signRole.textContent    = `Authorised Legal Metrology Officer · ${officerZone}`;
     if (this.repStatus) {
       this.repStatus.textContent = ev.isPass ? 'PASS (COMPLIANT)' : 'FAIL (NON-COMPLIANT)';
       this.repStatus.style.color = ev.isPass ? '#166534' : '#991B1B';
@@ -818,9 +1479,9 @@ class LegalMetrologyPortalApp {
   /* ── Re-verification Loop ─────────────────────────────────── */
   _reverify() {
     this.iterationCount++;
-    this.navAttemptNum.textContent  = this.iterationCount;
+    if (this.navAttemptNum) this.navAttemptNum.textContent = this.iterationCount;
     if (this.statAttemptHero) this.statAttemptHero.textContent = this.iterationCount;
-    this.navBadge.style.display     = 'inline-flex';
+    if (this.navBadge) this.navBadge.style.display     = 'inline-flex';
 
     // Keep product data pre-filled, clear only uploaded files
     this.uploadedFiles = [];
