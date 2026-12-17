@@ -74,23 +74,3 @@ SIH-Legal-Metrology/
 | **Rules Engine**  | Encodes LMPC statutory constants and validates declarations, units, MRP, and typography rules                    | `backend/app/rules/lmpc_constants.py`, `backend/app/rules/validator.py`  |
 | **OCR Pipeline**  | Image cleanup and text + bounding-box extraction via EasyOCR or Tesseract                                        | `ocr/preprocess.py`, `ocr/extractor.py`                                  |
 | **Documentation** | Domain rules and regulatory reference material                                                                   | `docs/lmpc_rules_reference.md`                                           |
-
-## Getting Started
-
-### 1. Backend
-
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-
-### 2. Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
