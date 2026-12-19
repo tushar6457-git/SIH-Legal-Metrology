@@ -103,3 +103,50 @@ SIH-Legal-Metrology/
 | **Frontend** | Vanilla HTML5, CSS3, ES6 Modules, `html2pdf.js` |
 | **Testing** | Python `unittest` |
 
+
+---
+
+## How to Run Locally
+
+### 1. Prerequisites
+1. **Python 3.11+**
+2. **Tesseract OCR** (required for reading package labels):
+   ```powershell
+   winget install -e --id UB-Mannheim.TesseractOCR
+   ```
+   *(Default Windows install path `C:\Program Files\Tesseract-OCR\tesseract.exe` is auto-detected by `ocr/extractor.py`.)*
+3. **A Web Browser** (Chrome, Edge, or Firefox).
+
+### 2. One-Time Dependency Setup
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirement.txt
+```
+
+### 3. Start the Application (2 Terminals)
+
+Open two PowerShell terminals inside the project root:
+
+**Terminal 1 — Start the Backend (FastAPI + OCR):**
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+- Runs at: `http://127.0.0.1:8000`
+- Health check: `http://127.0.0.1:8000/health`
+
+**Terminal 2 — Start the Frontend (Portal UI):**
+```powershell
+.\.venv\Scripts\python.exe -m http.server 5173 -d frontend
+```
+- Open in your browser: **`http://localhost:5173`**
+
+### 4. Logging In
+- Click **Login as Tester →** on the login card for instant demo access (`tester101@gmail.com`).
+
+### 5. Run Automated Tests
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+### 6. Stop the Servers
+Press `Ctrl + C` in both terminals when done.
