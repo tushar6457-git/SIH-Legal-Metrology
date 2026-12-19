@@ -66,11 +66,11 @@ export const LEGAL_METROLOGY_RULES_2026 = {
     }
   ],
 
-  // Rule 9 & Schedule II: Minimum Height of Numerals & Letters
+  // Rule 7 & Table-I (G.S.R. 629(E) & Corrigendum G.S.R. 1373(E)): Minimum Height of Numerals & Letters
   scheduleII_FontHeights: [
-    { areaRange: "Upto 50 sq. cm", minNormalHeightMm: 1.0, minMouldedHeightMm: 2.0, netQtyLimit: "Upto 50g / ml" },
+    { areaRange: "Upto 50 sq. cm", minNormalHeightMm: 1.0, minMouldedHeightMm: 1.5, netQtyLimit: "Upto 50g / ml" },
     { areaRange: "50 to 100 sq. cm", minNormalHeightMm: 1.5, minMouldedHeightMm: 3.0, netQtyLimit: "50g to 100g / ml" },
-    { areaRange: "100 to 500 sq. cm", minNormalHeightMm: 2.0, minMouldedHeightMm: 4.0, netQtyLimit: "100g to 500g / ml" },
+    { areaRange: "100 to 500 sq. cm", minNormalHeightMm: 2.5, minMouldedHeightMm: 4.0, netQtyLimit: "100g to 500g / ml" },
     { areaRange: "500 to 2500 sq. cm", minNormalHeightMm: 4.0, minMouldedHeightMm: 6.0, netQtyLimit: "500g to 1kg / 1L" },
     { areaRange: "Above 2500 sq. cm", minNormalHeightMm: 6.0, minMouldedHeightMm: 6.0, netQtyLimit: "Above 1kg / 1L" }
   ],

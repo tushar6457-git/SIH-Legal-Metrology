@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <!-- ╔══════════════════════════════════════════════════════════╗ -->
@@ -46,9 +46,33 @@
           </a>
         </li>
         <li>
+          <a class="drawer-link" id="drawer-link-inspection" href="javascript:void(0)" style="display:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="m9 14 2 2 4-4"/></svg>
+            <span>New Inspection</span>
+          </a>
+        </li>
+        <li>
           <a class="drawer-link" id="drawer-link-history" href="javascript:void(0)" style="display:none;">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             <span>Inspector History</span>
+          </a>
+        </li>
+        <li>
+          <a class="drawer-link" id="drawer-link-analytics" href="javascript:void(0)" style="display:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>Compliance Analytics</span>
+          </a>
+        </li>
+        <li>
+          <a class="drawer-link" id="drawer-link-admin" href="javascript:void(0)" style="display:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Admin Approvals</span>
+          </a>
+        </li>
+        <li>
+          <a class="drawer-link" id="drawer-link-amendments" href="javascript:void(0)" style="display:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>Amendments History</span>
           </a>
         </li>
         <li>
@@ -294,6 +318,21 @@
               </button>
             </form>
 
+            <!-- DEMO LOGIN START (Remove before production) -->
+            <div class="home-demo-strip" style="margin-top:10px; margin-bottom:0; background:#F0FDF4; border-color:#BBF7D0;">
+              <div class="home-demo-info">
+                <div class="home-demo-avatar" style="background:#15803D;">T1</div>
+                <div>
+                  <div class="home-demo-name">Demo / Tester Login</div>
+                  <div class="home-demo-role">One-click access as Tester 101</div>
+                </div>
+              </div>
+              <button type="button" id="btn-demo-login" class="home-demo-btn" style="background:#15803D;">
+                Login as Tester →
+              </button>
+            </div>
+            <!-- DEMO LOGIN END -->
+
             <div class="home-or-row"><span>NEW INSPECTOR?</span></div>
 
             <div class="home-demo-strip" style="margin-bottom:0;">
@@ -443,7 +482,8 @@
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-unified-panel">
 
-          <!-- Section 1: Enforcement Tools -->
+          <!-- Section 1: Enforcement Tools (Desktop sidebar; moved to Menu drawer on mobile) -->
+          <div class="sb-workbench-section">
           <div class="sb-group-label">Inspector Workbench</div>
           <ul class="sb-nav-list">
             <li class="sb-nav-item">
@@ -457,6 +497,18 @@
                 <svg class="sb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 <span>Inspector History</span>
                 <span class="sb-badge" id="sidebar-history-count">0</span>
+              </a>
+            </li>
+            <li class="sb-nav-item">
+              <a class="sidebar-nav-link sb-nav-link" id="nav-analytics" onclick="window.portalApp && window.portalApp.showPage('analytics')">
+                <svg class="sb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <span>Compliance Analytics</span>
+              </a>
+            </li>
+            <li class="sb-nav-item" id="nav-admin-item" style="display:none;">
+              <a class="sidebar-nav-link sb-nav-link" id="nav-admin" onclick="window.portalApp && window.portalApp.showPage('admin')">
+                <svg class="sb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span>Admin Approvals</span>
               </a>
             </li>
 
@@ -491,6 +543,7 @@
           </ul>
 
           <div class="sb-divider"></div>
+          </div>
 
           <!-- Section 2: Statutory Information -->
           <div class="sb-group-label">Legal &amp; Statutory</div>
@@ -599,12 +652,12 @@
                 <div class="dropzone-icon">
                   <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="var(--fssai-teal)" stroke-width="1.6" style="margin: 0 auto 10px; display: block;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                 </div>
-                <div class="dropzone-title">Drag &amp; drop product label images/files here, or click to browse</div>
-                <div class="dropzone-sub">Accept ONLY: PDF, JPG, PNG — all other formats will be rejected</div>
+                <div class="dropzone-title">Drag &amp; drop product label images here, or click to browse</div>
+                <div class="dropzone-sub">Accept ONLY: JPG, JPEG, PNG, WEBP — all other formats will be rejected</div>
                 <div class="type-chips">
-                  <span class="type-chip">PDF</span>
                   <span class="type-chip">JPG / JPEG</span>
                   <span class="type-chip">PNG</span>
+                  <span class="type-chip">WEBP</span>
                 </div>
               </div>
 
@@ -632,7 +685,7 @@
                 </div>
               </div>
 
-              <input type="file" id="file-input" style="display:none;" multiple accept=".pdf,.jpg,.jpeg,.png">
+              <input type="file" id="file-input" style="display:none;" multiple accept=".jpg,.jpeg,.png,.webp">
             </div>
 
             <!-- Selected Files List -->
@@ -641,8 +694,8 @@
               <ul id="file-list" class="file-list"></ul>
             </div>
 
-            <!-- Quick Sample Load Bar -->
-            <div class="sample-bar">
+            <!-- Quick Sample Load Bar (Visible only for tester101@gmail.com) -->
+            <div class="sample-bar" id="quick-sample-bar" style="display:none;">
               <div class="sample-bar-label">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
                 Quick Load Pre-built Packaged Commodity Samples
@@ -661,6 +714,10 @@
             </div>
 
             <div class="btn-row">
+              <button type="button" id="btn-camera-capture" class="btn btn-outline">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                Take Photo with Camera
+              </button>
               <button id="btn-continue-step1" class="btn btn-primary" disabled>
                 Continue to Product Details
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -730,6 +787,13 @@
                   </div>
                   <div class="calibration-grid">
                     <div class="form-field">
+                      <label for="p-mode">Inspection Mode</label>
+                      <select id="p-mode">
+                        <option value="physical">Physical Retail Pack (PCR Rule 6)</option>
+                        <option value="ecommerce">E-Commerce Listing (Rule 6(10) / 6(10A))</option>
+                      </select>
+                    </div>
+                    <div class="form-field">
                       <label for="p-shape">Package Shape</label>
                       <select id="p-shape">
                         <option value="rectangular">Rectangular / Flat Panel</option>
@@ -757,6 +821,10 @@
                     <label class="cal-check-label">
                       <input type="checkbox" id="p-curved">
                       <span>Curved Surface (Apply OpenCV Cylindrical Unwrapping before OCR)</span>
+                    </label>
+                    <label class="cal-check-label">
+                      <input type="checkbox" id="p-molded">
+                      <span>Molded / Embossed Surface (Apply stricter Rule 7 Table-I minimum font height)</span>
                     </label>
                   </div>
                 </div>
@@ -863,14 +931,20 @@
             </div>
             <div class="ocr-evidence-body">
               <div class="ocr-canvas-wrap" id="ocr-canvas-wrap">
+                <div id="ocr-panel-tabs" class="ocr-panel-tabs" style="display:none;"></div>
                 <img id="ocr-preview-img" alt="Scanned package label" />
                 <svg id="ocr-bbox-svg" class="ocr-bbox-svg" preserveAspectRatio="none"></svg>
               </div>
               <div class="ocr-meta-side">
                 <div id="ocr-legend" class="ocr-legend"></div>
                 <details class="ocr-raw-details">
-                  <summary>View Raw Extracted OCR Text</summary>
+                  <summary>View / Edit Extracted OCR Text (Inspector Override)</summary>
                   <pre id="ocr-raw-text" class="ocr-raw-pre"></pre>
+                  <div class="ocr-override-box">
+                    <label for="ocr-edit-text" class="ocr-override-label">Correct OCR text &amp; re-evaluate compliance:</label>
+                    <textarea id="ocr-edit-text" class="ocr-edit-textarea" rows="5" placeholder="Edit extracted text if OCR misread any field..."></textarea>
+                    <button type="button" id="btn-reevaluate-ocr" class="btn btn-sm btn-primary" style="margin-top:6px;">Re-evaluate Rules</button>
+                  </div>
                 </details>
               </div>
             </div>
@@ -1006,6 +1080,7 @@
                   <div class="sign-name" id="rep-sign-name">(Inspector, LMO)</div>
                   <div class="sign-role" id="rep-sign-role">Authorised Legal Metrology Officer</div>
                 </div>
+                <div id="rep-qr-stamp" class="rep-qr-stamp" title="Digital Verification Seal"></div>
               </div>
             </div>
           </div>
@@ -1326,17 +1401,106 @@
               </div>
             </div>
             <div style="display:flex; gap:8px;">
+              <button type="button" id="btn-export-csv" class="btn btn-sm btn-outline">Export CSV</button>
               <button type="button" id="btn-refresh-history" class="btn btn-sm btn-outline">Refresh</button>
               <button type="button" id="btn-new-inspection-from-history" class="btn btn-sm btn-primary">+ New Inspection</button>
             </div>
           </div>
           <div class="card-body">
+            <div class="hist-toolbar">
+              <input type="text" id="hist-search" class="hist-search-input" placeholder="Search product, batch ID, or case ref...">
+              <select id="hist-filter" class="hist-filter-select">
+                <option value="all">All Statuses</option>
+                <option value="COMPLIANT">PASS (Compliant)</option>
+                <option value="NON_COMPLIANT">FAIL (Non-Compliant)</option>
+                <option value="ESCALATED">Escalated</option>
+              </select>
+            </div>
             <div id="history-list-wrap">
               <div class="history-empty">Loading saved inspection reports…</div>
             </div>
           </div>
         </div>
       </div><!-- /page-history -->
+
+      <!-- ════ COMPLIANCE ANALYTICS PAGE ════ -->
+      <div id="page-analytics" style="display:none;">
+        <div class="card-section">
+          <div class="card-section-header">
+            <div class="card-section-header-left">
+              <div class="card-icon-box">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </div>
+              <div>
+                <div class="card-section-title">Zone-Level Compliance Analytics &amp; Watchlist</div>
+                <div class="card-section-subtitle">Real-time enforcement metrics, top violated LMPC rules, and repeat-offender alerts under Section 36(2).</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <select id="analytics-scope" class="hist-filter-select" style="display:none;">
+                <option value="mine">My Inspections</option>
+                <option value="all">All Zones (Admin)</option>
+              </select>
+              <button type="button" id="btn-refresh-analytics" class="btn btn-sm btn-outline">Refresh</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="analytics-kpis" class="analytics-kpi-grid"></div>
+            <div class="analytics-two-col">
+              <div class="analytics-panel">
+                <h4 class="analytics-panel-title">Top Violated Statutory Rules</h4>
+                <div id="analytics-top-violations"></div>
+              </div>
+              <div class="analytics-panel">
+                <h4 class="analytics-panel-title">Repeat Offender Watchlist (Section 36(2))</h4>
+                <div id="analytics-repeat-offenders"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div><!-- /page-analytics -->
+
+      <!-- ════ ADMIN APPROVALS PAGE ════ -->
+      <div id="page-admin" style="display:none;">
+        <div class="card-section">
+          <div class="card-section-header">
+            <div class="card-section-header-left">
+              <div class="card-icon-box">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <div>
+                <div class="card-section-title">DoCA Admin — Inspector Registration Approvals</div>
+                <div class="card-section-subtitle">Review submitted Government IDs and approve or reject pending Legal Metrology Officer accounts.</div>
+              </div>
+            </div>
+            <button type="button" id="btn-refresh-admin" class="btn btn-sm btn-outline">Refresh</button>
+          </div>
+          <div class="card-body">
+            <div id="admin-reg-list-wrap">
+              <div class="history-empty">Loading inspector registrations…</div>
+            </div>
+          </div>
+        </div>
+      </div><!-- /page-admin -->
+
+      <!-- ════ CAMERA CAPTURE MODAL ════ -->
+      <div id="modal-camera" class="modal-backdrop" style="display:none;">
+        <div class="modal-card" style="max-width:560px;">
+          <div class="modal-header">
+            <span>Capture Package Label Photo</span>
+            <button type="button" id="btn-close-camera" class="modal-close">&times;</button>
+          </div>
+          <div class="modal-body" style="text-align:center;">
+            <video id="camera-video" autoplay playsinline style="width:100%; border-radius:8px; background:#0F172A; max-height:340px; object-fit:cover;"></video>
+            <canvas id="camera-canvas" style="display:none;"></canvas>
+            <div id="camera-error-box" style="display:none; color:#991B1B; font-size:12.5px; margin-top:8px;"></div>
+            <div style="display:flex; gap:10px; justify-content:center; margin-top:14px;">
+              <button type="button" id="btn-snap-photo" class="btn btn-primary">Capture Snapshot</button>
+              <button type="button" id="btn-cancel-camera" class="btn btn-outline">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- ════ AMENDMENTS HISTORY PAGE ════ -->
       <div id="page-amendments" style="display:none;">
@@ -1724,7 +1888,7 @@
             <li><a href="javascript:void(0)">State Controllers</a></li>
             <li><a href="javascript:void(0)">Inspection Circulars</a></li>
             <li><a href="javascript:void(0)">Penalty Provisions</a></li>
-            <li><a href="javascript:void(0)" onclick="window.portalApp && window.portalApp.showPage('history')">Inspector History</a></li>
+            <li><a href="javascript:void(0)" onclick="document.getElementById('nav-link-history')?.click()">Inspector History</a></li>
           </ul>
         </div>
         <div>
@@ -1751,7 +1915,7 @@
 
   <script src="emblem_b64.js"></script>
   <script src="html2pdf.bundle.min.js"></script>
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 
 </body>
 </html>

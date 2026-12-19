@@ -50,7 +50,14 @@ def _configure_tesseract():
 
 def _clean_lmpc_ocr_noise(text: str) -> str:
     s = text.strip()
-    s = re.sub(r"\bN\.?\s*R\.?\s*P\.?\b", "MRP", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bN\.?\s*R\.?\s*P\.?(?=\s|$|:)", "MRP", s, flags=re.IGNORECASE)
+    # Recover common Tesseract misreads of '₹' (¥, F, €) immediately before digits after MRP/USP
+    s = re.sub(
+        r"((?:M\.?\s*R\.?\s*P\.?|USP|Price)\s*[:\-]?\s*)[¥€F]\s*(?=\d)",
+        r"\1₹",
+        s,
+        flags=re.IGNORECASE,
+    )
     s = re.sub(r"(?<=\d)[Oo](?=\d)", "0", s)
     s = re.sub(r"(?<=\d)[Il](?=\d)", "1", s)
     s = re.sub(
@@ -126,6 +133,8 @@ def _map_rotated_bbox(
     rx, ry, rw, rh = bbox
     if deg == 90:
         return (ry, max(0, orig_h - (rx + rw)), rh, rw)
+    if deg == 180:
+        return (max(0, orig_w - (rx + rw)), max(0, orig_h - (ry + rh)), rw, rh)
     if deg == 270:
         return (max(0, orig_w - (ry + rh)), rx, rh, rw)
     return bbox
@@ -168,6 +177,13 @@ def extract_label_text(
         line.pass_source = "inverted_otsu"
     all_lines = _merge_lines(all_lines, inv_lines)
 
+    # Pass 2b: Adaptive threshold fallback for uneven shadows/glare when few lines were recovered
+    if len(all_lines) < 3:
+        adapt_lines = _group_tesseract_lines(variants[1][1], scale, psm=6)
+        for line in adapt_lines:
+            line.pass_source = "adaptive_bin"
+        all_lines = _merge_lines(all_lines, adapt_lines)
+
     # Pass 3: Cylindrical Unwarping
     if is_curved:
         unwarped = unwarp_cylindrical_label(
@@ -181,12 +197,16 @@ def extract_label_text(
             line.pass_source = "unwarped_clahe_sharp"
         all_lines = _merge_lines(all_lines, u_lines)
 
-    # Pass 4: Check 90° and 270°, keeping the stronger orientation only if 0° isn't already dominant
+    # Pass 4: Check 90°, 180°, and 270°, keeping the stronger orientation only if 0° isn't already dominant
     if scan_rotated_text:
         base_gray = variants[0][1]
         std_score = sum(ln.confidence * len(ln.text) for ln in all_lines if ln.confidence >= 0.65)
         rot_candidates: list[tuple[float, int, list[OcrLine]]] = []
-        for deg, rot_code in [(90, cv2.ROTATE_90_CLOCKWISE), (270, cv2.ROTATE_90_COUNTERCLOCKWISE)]:
+        for deg, rot_code in [
+            (90, cv2.ROTATE_90_CLOCKWISE),
+            (180, cv2.ROTATE_180),
+            (270, cv2.ROTATE_90_COUNTERCLOCKWISE),
+        ]:
             rot_img = cv2.rotate(base_gray, rot_code)
             r_lines = _group_tesseract_lines(rot_img, scale, psm=6)
             valid = [

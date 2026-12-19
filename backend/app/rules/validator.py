@@ -35,11 +35,15 @@ PATTERNS = {
         re.IGNORECASE,
     ),
     "net_quantity": re.compile(
-        r"(?:Net\s*(?:Qty|Quantity|Wt|Weight|Vol|Volume|Content)\.?)\s*[:\-]?\s*([0-9]+(?:\.[0-9]+)?\s*(?:kg|g|mg|l|ml|m|cm|mm|nos?|units?|pcs?|pieces?))",
+        r"(?:Net\s*(?:Qty|Quantity|Wt|Weight|Vol|Volume|Content)\.?)\s*[:\-]?\s*([0-9]+(?:\.[0-9]+)?\s*(?:kg|g|mg|l|ml|litres?|ltr|m|cm|mm|nos?|units?|pcs?|pieces?))",
         re.IGNORECASE,
     ),
     "net_quantity_standalone": re.compile(
-        r"\b([1-9][0-9]*(?:\.[0-9]+)?\s*(?:kg|g|ml|l|litres?|ltr|units?|pcs?))\b",
+        r"(?<!per\s)(?<!serving\s)\b([1-9][0-9]*(?:\.[0-9]+)?\s*(?:kg|g|ml|l|litres?|ltr|units?|pcs?))\b",
+        re.IGNORECASE,
+    ),
+    "non_metric_qty": re.compile(
+        r"\b([0-9]+(?:\.[0-9]+)?\s*(?:fl\.?\s*oz|oz|lbs?|pounds?|gallons?|gal|inch(?:es)?))\b",
         re.IGNORECASE,
     ),
     "generic_name": re.compile(
@@ -47,23 +51,25 @@ PATTERNS = {
         re.IGNORECASE,
     ),
     "mfg_date": re.compile(
-        r"(?:Mfg\.?|Manufactured|Pk[dg]\.?|Date\s+of\s+Mfg\.?)\s*[:\-]?\s*([0-9]{2}[\/\-][0-9]{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s,\-\/]*[0-9]{2,4})",
+        r"(?:(?:Mfg|Pk[dg]|Packed|Manufacture)\s*\.?\s*(?:Date)?|Date\s+of\s+(?:Mfg|Pkg|Manufacture|Import)\.?)\s*[:\-]?\s*([0-9]{2}[\/\-][0-9]{2,4}|[0-9]{4}[\/\-][0-9]{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s,'\-\/]*[0-9]{2,4})",
         re.IGNORECASE,
     ),
     "manufacturer": re.compile(
         r"(?:(?:Mfd|Mktd|Manufactured|Packed|Marketed|Imported)\.?\s*by(?!\s+address)\s*[:\-]?|by\s*:)\s*(.+)",
         re.IGNORECASE,
     ),
+    "pin_code": re.compile(r"\b[1-9][0-9]{5}\b"),
     "consumer_care": re.compile(
         r"(?:Consumer\s*Care|Customer\s*Care|Toll\s*Free|Care\s*Cell|Feedback)\s*[:\-]?\s*(.+)",
         re.IGNORECASE,
     ),
     "unit_sale_price": re.compile(
-        r"(?:USP|Unit\s*Sale\s*Price)\s*[:\-]?\s*(?:Rs\.?|INR|₹)?\s*[0-9]+(?:\.[0-9]{1,2})?\s*\/\s*(?:kg|g|l|ml|m|cm|unit|no|pc)",
+        r"(?:USP|Unit\s*Sale\s*Price)\s*[:\-]?\s*(?:Rs\.?|INR|₹)?\s*([0-9]+(?:\.[0-9]{1,2})?)\s*\/\s*(kg|g|l|ml|m|cm|unit|no|pc)",
         re.IGNORECASE,
     ),
     "country_of_origin": re.compile(
-        r"(?:[Cc]ountry\s+of\s+[Oo]rigin|[Oo]f\s+[Oo]rigin|[Mm]ade\s+in)\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)",
+        r"(?:Country\s+of\s+Origin|Of\s+Origin|Made\s+in)\s*[:\-]?\s*([A-Za-z][A-Za-z.\s]{1,30})",
+        re.IGNORECASE,
     ),
     "email_or_phone": re.compile(
         r"(?:[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|(?:\+91[\-\s]?)?[18]00[\-\s]?[0-9]{3,4}[\-\s]?[0-9]{3,4}|(?:\+91[\-\s]?)?[6-9][0-9]{9})",
@@ -91,6 +97,91 @@ def _estimate_mm(bbox_h_px: int, image_h_px: int, panel_height_cm: float | None)
     return round((bbox_h_px / image_h_px) * panel_height_mm, 2)
 
 
+def _parse_qty_base(qty_str: str | None) -> tuple[float, str] | None:
+    if not qty_str:
+        return None
+    m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*(kg|g|mg|l|ml|litres?|ltr|m|cm|mm|nos?|units?|pcs?|pieces?)", qty_str, re.IGNORECASE)
+    if not m:
+        return None
+    val = float(m.group(1))
+    unit = m.group(2).lower()
+    if unit == "kg":
+        return val * 1000.0, "g"
+    if unit == "g":
+        return val, "g"
+    if unit == "mg":
+        return val / 1000.0, "g"
+    if unit in {"l", "ltr", "litre", "litres"}:
+        return val * 1000.0, "ml"
+    if unit == "ml":
+        return val, "ml"
+    if unit == "m":
+        return val * 100.0, "cm"
+    if unit == "cm":
+        return val, "cm"
+    if unit == "mm":
+        return val / 10.0, "cm"
+    return val, "unit"
+
+
+def _is_usp_exempt(qty_str: str | None) -> bool:
+    parsed = _parse_qty_base(qty_str)
+    if not parsed:
+        return False
+    val, base_unit = parsed
+    if base_unit in {"g", "ml"}:
+        # Exempt if <= 10 g/ml or exactly 1 kg / 1 L (1000 g/ml) where retail price == USP
+        return val <= 10.0 or abs(val - 1000.0) < 1e-6
+    if base_unit == "unit" and abs(val - 1.0) < 1e-6:
+        return True
+    return False
+
+
+def _normalize_mrp_value(mrp_str: str | None) -> float | None:
+    if not mrp_str:
+        return None
+    m = re.search(r"([0-9]+(?:\.[0-9]{1,2})?)", mrp_str)
+    return float(m.group(1)) if m else None
+
+
+def _check_usp_math(mrp_str: str | None, qty_str: str | None, usp_str: str | None) -> str | None:
+    mrp_val = _normalize_mrp_value(mrp_str)
+    qty_parsed = _parse_qty_base(qty_str)
+    if mrp_val is None or not qty_parsed or not usp_str:
+        return None
+    m = PATTERNS["unit_sale_price"].search(usp_str)
+    if not m:
+        return None
+    declared_usp = float(m.group(1))
+    usp_unit = m.group(2).lower()
+    qty_val, base_unit = qty_parsed
+    if qty_val <= 0:
+        return None
+
+    # Convert qty_val to usp_unit
+    factor = None
+    if base_unit == "g" and usp_unit == "g":
+        factor = qty_val
+    elif base_unit == "g" and usp_unit == "kg":
+        factor = qty_val / 1000.0
+    elif base_unit == "ml" and usp_unit == "ml":
+        factor = qty_val
+    elif base_unit == "ml" and usp_unit == "l":
+        factor = qty_val / 1000.0
+    elif base_unit == "unit" and usp_unit in {"unit", "no", "pc"}:
+        factor = qty_val
+
+    if not factor or factor <= 0:
+        return None
+    expected_usp = round(mrp_val / factor, 2)
+    if expected_usp <= 0:
+        return None
+    rel_diff = abs(declared_usp - expected_usp) / expected_usp
+    if rel_diff > 0.15:
+        return f"Declared USP ₹{declared_usp:.2f}/{usp_unit} does not match MRP ₹{mrp_val:.2f} for {qty_str} (expected ~₹{expected_usp:.2f}/{usp_unit})."
+    return None
+
+
 def validate_lmpc_compliance(
     ocr: OcrResult,
     *,
@@ -100,6 +191,7 @@ def validate_lmpc_compliance(
     circumference_cm: float | None = None,
     is_imported: bool = False,
     is_molded_or_embossed: bool = False,
+    inspection_mode: str = "physical",
 ) -> dict:
     pdp_area_cm2 = compute_pdp_area_cm2(
         package_shape, panel_width_cm, panel_height_cm, circumference_cm
@@ -152,21 +244,32 @@ def validate_lmpc_compliance(
             )
         )
 
-    # 2. Net Quantity
+    # 2. Net Quantity (reject nutrition-table lines and flag non-metric units)
     qty_field = check_field("net_quantity", "Net Quantity", PATTERNS["net_quantity"], 1)
     if not qty_field.found:
-        alt_qty = check_field("net_quantity", "Net Quantity", PATTERNS["net_quantity_standalone"], 1)
-        if alt_qty.found and alt_qty.confidence >= 0.72:
-            qty_field = alt_qty
+        for line in ocr.lines:
+            if re.search(r"\b(nutrition|per\s+100|energy|protein|carb|carbohydrate|total\s*fat|sat\s*fat|trans\s*fat|cholesterol|potassium|fiber|vitamin|calcium|iron|calor|sugar|sodium)\b", line.text, re.IGNORECASE):
+                continue
+            m = PATTERNS["net_quantity_standalone"].search(line.text)
+            if m and line.confidence >= 0.72:
+                est_mm = _estimate_mm(line.bbox[3], ocr.image_height_px, panel_height_cm)
+                qty_field = ExtractedField("net_quantity", "Net Quantity", True, m.group(1).strip(), line.confidence, line.bbox, est_mm)
+                break
     fields.append(qty_field)
+    non_metric_match = PATTERNS["non_metric_qty"].search(ocr.full_text)
     if not qty_field.found:
+        detail = (
+            f"Non-metric unit '{non_metric_match.group(1)}' detected without standard metric Net Quantity."
+            if non_metric_match
+            else "Net quantity in standard metric units (g/kg/ml/l/cm/m/number) was not detected."
+        )
         violations.append(
             ComplianceViolation(
                 "RULE_6_1_C_NET_QTY",
                 "CRITICAL",
                 "net_quantity",
-                "Missing Net Quantity",
-                "Net quantity in standard metric units (g/kg/ml/l/cm/m/number) was not detected.",
+                "Missing or Non-Metric Net Quantity",
+                detail,
                 "LMPC Rules 2011, Rule 6(1)(c)",
             )
         )
@@ -188,10 +291,15 @@ def validate_lmpc_compliance(
             )
         )
 
-    # 4. Month & Year of Manufacture
+    # 4. Month & Year of Manufacture (Exempt for e-commerce listings under Rule 6(10))
     mfg_date_field = check_field("mfg_date", "Month & Year of Manufacture", PATTERNS["mfg_date"], 1)
+    is_ecommerce = (inspection_mode or "").strip().lower() == "ecommerce"
+    if not mfg_date_field.found and is_ecommerce:
+        mfg_date_field.found = True
+        mfg_date_field.value = "Exempt under Rule 6(10) (E-Commerce Listing)"
+        mfg_date_field.confidence = 1.0
     fields.append(mfg_date_field)
-    if not mfg_date_field.found:
+    if not mfg_date_field.found and not is_ecommerce:
         violations.append(
             ComplianceViolation(
                 "RULE_6_1_D_MFG_DATE",
@@ -203,7 +311,7 @@ def validate_lmpc_compliance(
             )
         )
 
-    # 5. Manufacturer / Packer / Importer Details
+    # 5. Manufacturer / Packer / Importer Details + 6-digit PIN Code
     mfr_field = check_field("manufacturer", "Manufacturer / Packer / Importer", PATTERNS["manufacturer"], 0)
     fields.append(mfr_field)
     if not mfr_field.found:
@@ -217,17 +325,27 @@ def validate_lmpc_compliance(
                 "LMPC Rules 2011, Rule 6(1)(a) & Rule 10",
             )
         )
+    elif not PATTERNS["pin_code"].search(ocr.full_text):
+        violations.append(
+            ComplianceViolation(
+                "RULE_6_1_A_PIN_MISSING",
+                "MAJOR",
+                "manufacturer",
+                "Missing 6-Digit Postal PIN Code",
+                "Manufacturer/packer/importer address must include a complete postal address with a 6-digit PIN code.",
+                "LMPC Rules 2011, Rule 6(1)(a) & Rule 10",
+            )
+        )
 
     # 6. Consumer Care Details
     care_field = check_field("consumer_care", "Consumer Care Contact", PATTERNS["consumer_care"], 0)
     contact_match = PATTERNS["email_or_phone"].search(ocr.full_text)
-    if contact_match and (
-        not care_field.found
-        or (care_field.value and "@" not in care_field.value and not re.search(r"\d{6,}", care_field.value))
-    ):
+    if contact_match and not care_field.found:
         care_field.found = True
         care_field.value = contact_match.group(0)
         care_field.confidence = max(care_field.confidence, 0.75)
+    elif care_field.found and care_field.value and contact_match and "@" not in care_field.value and not re.search(r"\d{6,}", care_field.value):
+        care_field.value = f"{care_field.value} ({contact_match.group(0)})"
     fields.append(care_field)
     if not care_field.found:
         violations.append(
@@ -241,10 +359,10 @@ def validate_lmpc_compliance(
             )
         )
 
-    # 7. Unit Sale Price (Rule 6(11))
+    # 7. Unit Sale Price (Rule 6(11)) with statutory exemptions & math verification
     usp_field = check_field("unit_sale_price", "Unit Sale Price", PATTERNS["unit_sale_price"], 0)
     fields.append(usp_field)
-    if not usp_field.found:
+    if not usp_field.found and not _is_usp_exempt(qty_field.value):
         violations.append(
             ComplianceViolation(
                 "RULE_6_11_UNIT_SALE_PRICE",
@@ -255,19 +373,32 @@ def validate_lmpc_compliance(
                 "LMPC Rules 2011, Rule 6(11) (Amended 2022)",
             )
         )
+    elif usp_field.found:
+        usp_err = _check_usp_math(mrp_field.value, qty_field.value, usp_field.value)
+        if usp_err:
+            violations.append(
+                ComplianceViolation(
+                    "RULE_6_11_USP_MISMATCH",
+                    "MAJOR",
+                    "unit_sale_price",
+                    "Unit Sale Price (USP) Calculation Mismatch",
+                    usp_err,
+                    "LMPC Rules 2011, Rule 6(11) (Amended 2022)",
+                )
+            )
 
-    # 8. Country of Origin (Mandatory for imported products)
+    # 8. Country of Origin (Mandatory for imported products and e-commerce listings under Rule 6(10A))
     origin_field = check_field("country_of_origin", "Country of Origin", PATTERNS["country_of_origin"], 1)
     fields.append(origin_field)
-    if is_imported and not origin_field.found:
+    if (is_imported or is_ecommerce) and not origin_field.found:
         violations.append(
             ComplianceViolation(
                 "RULE_6_1_AA_ORIGIN",
                 "CRITICAL",
                 "country_of_origin",
-                "Missing Country of Origin (Imported Package)",
-                "Imported packages must explicitly declare the country of origin or manufacture.",
-                "LMPC Rules 2011, Rule 6(1)(aa)",
+                "Missing Country of Origin" + (" (E-Commerce Listing)" if is_ecommerce and not is_imported else " (Imported Package)"),
+                "Country of origin or manufacture must be explicitly declared on imported packages and e-commerce listings.",
+                "LMPC Rules 2011, Rule 6(1)(aa) & Rule 6(10A)",
             )
         )
 
@@ -315,6 +446,22 @@ def validate_lmpc_compliance(
     }
 
 
+def _values_conflict(key: str, prev_val: str | None, curr_val: str | None) -> bool:
+    if not prev_val or not curr_val:
+        return False
+    if key == "mrp":
+        p_num = _normalize_mrp_value(prev_val)
+        c_num = _normalize_mrp_value(curr_val)
+        if p_num is not None and c_num is not None:
+            return abs(p_num - c_num) > 0.01
+    if key == "net_quantity":
+        p_qty = _parse_qty_base(prev_val)
+        c_qty = _parse_qty_base(curr_val)
+        if p_qty and c_qty and p_qty[1] == c_qty[1]:
+            return abs(p_qty[0] - c_qty[0]) > 1e-3
+    return re.sub(r"\s+", "", prev_val.lower()) != re.sub(r"\s+", "", curr_val.lower())
+
+
 def validate_multi_panel_lmpc(
     panel_results: list[tuple[str, OcrResult]],
     *,
@@ -324,6 +471,7 @@ def validate_multi_panel_lmpc(
     circumference_cm: float | None = None,
     is_imported: bool = False,
     is_molded_or_embossed: bool = False,
+    inspection_mode: str = "physical",
 ) -> dict:
     """
     Aggregates OCR results across multiple sides of a single package
@@ -332,6 +480,7 @@ def validate_multi_panel_lmpc(
     per_panel_reports = []
     merged_fields: dict[str, dict] = {}
     conflicts: list[ComplianceViolation] = []
+    font_violations: list[dict] = []
     combined_text_parts: list[str] = []
 
     for panel_name, ocr in panel_results:
@@ -345,7 +494,12 @@ def validate_multi_panel_lmpc(
             circumference_cm=circumference_cm,
             is_imported=is_imported,
             is_molded_or_embossed=is_molded_or_embossed,
+            inspection_mode=inspection_mode,
         )
+        for v in sub["violations"]:
+            if v["rule_code"] == "RULE_7_FONT_HEIGHT":
+                font_violations.append(v)
+
         per_panel_reports.append(
             {
                 "panel": panel_name,
@@ -366,20 +520,17 @@ def validate_multi_panel_lmpc(
             if not prev or not prev.get("found"):
                 merged_fields[key] = {**f, "panel": panel_name}
             else:
-                if key in {"mrp", "net_quantity"}:
-                    prev_val = re.sub(r"\s+", "", (prev["value"] or "").lower())
-                    curr_val = re.sub(r"\s+", "", (f["value"] or "").lower())
-                    if prev_val and curr_val and prev_val != curr_val:
-                        conflicts.append(
-                            ComplianceViolation(
-                                f"CROSS_PANEL_CONFLICT_{key.upper()}",
-                                "CRITICAL",
-                                key,
-                                f"Conflicting {f['label']} Across Panels",
-                                f"{prev['panel']} declares '{prev['value']}', while {panel_name} declares '{f['value']}'.",
-                                "LM Act 2009 Sec 18 / LMPC Rules 2011 Rule 6",
-                            )
+                if key in {"mrp", "net_quantity"} and _values_conflict(key, prev["value"], f["value"]):
+                    conflicts.append(
+                        ComplianceViolation(
+                            f"CROSS_PANEL_CONFLICT_{key.upper()}",
+                            "CRITICAL",
+                            key,
+                            f"Conflicting {f['label']} Across Panels",
+                            f"{prev['panel']} declares '{prev['value']}', while {panel_name} declares '{f['value']}'.",
+                            "LM Act 2009 Sec 18 / LMPC Rules 2011 Rule 6",
                         )
+                    )
                 if f["confidence"] > prev["confidence"]:
                     merged_fields[key] = {**f, "panel": panel_name}
 
@@ -398,6 +549,7 @@ def validate_multi_panel_lmpc(
         circumference_cm=circumference_cm,
         is_imported=is_imported,
         is_molded_or_embossed=is_molded_or_embossed,
+        inspection_mode=inspection_mode,
     )
 
     final_fields = []
@@ -408,7 +560,7 @@ def validate_multi_panel_lmpc(
         else:
             final_fields.append({**agg_f, "panel": None})
 
-    all_violations = aggregate["violations"] + [asdict(c) for c in conflicts]
+    all_violations = aggregate["violations"] + font_violations + [asdict(c) for c in conflicts]
     critical_count = sum(1 for v in all_violations if v["severity"] == "CRITICAL")
     major_count = sum(1 for v in all_violations if v["severity"] == "MAJOR")
     minor_count = sum(1 for v in all_violations if v["severity"] == "MINOR")

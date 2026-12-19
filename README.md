@@ -1,25 +1,63 @@
-# SIH-Legal-Metrology
+# SIH Legal Metrology — Automated Packaged Commodities Compliance Portal
 
-Automated compliance checking system for packaged commodities under Legal Metrology Rules, 2011. Scans labels, detects mandatory declarations, verifies font/MRP compliance, and flags violations via an enforcement dashboard.
-Automated Legal Metrology Compliance Checker
+> **Smart India Hackathon (PS 26034)** · **Department of Consumer Affairs (DoCA)**, Ministry of Consumer Affairs, Food & Public Distribution, Government of India.
 
-An intelligent inspection and audit platform built for enforcement authorities to automate compliance checking of packaged commodities under India's Legal Metrology Act, 2009 and Packaged Commodities Rules, 2011.
+An automated inspection, OCR extraction, and statutory compliance verification platform built for Legal Metrology Officers to enforce the **Legal Metrology Act, 2009** and **Legal Metrology (Packaged Commodities) Rules, 2011 (Amended 2024–2026)**.
 
-Key Capabilities
+---
 
-    Automated OCR & Detection: Scans product images/labels to extract mandatory declarations (MRP, net quantity, manufacturer/packer details, dates, and consumer care info).
+## Key Capabilities
 
-    Rule-Based Validation: Analyzes text placement, font size legibility, missing attributes, and non-standard declarations.
+### 1. Multi-Pass OCR & Curved Label Rectification
+- **Image Preprocessing (`ocr/preprocess.py`):** Lab-space CLAHE glare suppression, bilateral denoising, unsharp masking, adaptive thresholding, and inverted Otsu binarization for light-on-dark packaging.
+- **Cylindrical Unwarping (`ocr/curvature.py`):** Inverse-projection rectification (`cv2.remap`) with optional vertical bow correction for bottles, cans, jars, and curved pouches.
+- **Multi-Orientation Extraction (`ocr/extractor.py`):** 0°, 90°, 180°, and 270° Tesseract OCR passes with LMPC-specific noise cleanup (recovering misread `₹`, `MRP`, and metric units).
 
-    Audit & Reporting: Generates exportable violation summaries (PDF/editable formats) backed by photographic evidence.
+### 2. LMPC Rules Engine (2011 & 2024–2026 Amendments)
+- **Rule 6 Mandatory Declarations (`backend/app/rules/validator.py`):**
+  - **Rule 6(1)(a) & Rule 10:** Manufacturer / Packer / Importer details + mandatory **6-digit Indian Postal PIN code** check.
+  - **Rule 6(1)(b):** Common / Generic name of the commodity.
+  - **Rule 6(1)(c):** Net quantity in legal metric units (`g`, `kg`, `ml`, `l`, `m`, `cm`, `units`), excluding nutrition-table values and flagging non-metric units (`oz`, `lbs`).
+  - **Rule 6(1)(d):** Month and year of manufacture / packing / import.
+  - **Rule 6(1)(e):** Maximum Retail Price (MRP) + `"inclusive of all taxes"` phrase check.
+  - **Rule 6(2):** Consumer Care contact details (helpline, email, address).
+  - **Rule 6(11) Unit Sale Price (USP):** Detects USP, applies statutory exemptions (`1 kg`, `1 L`, `1 unit`, `≤ 10 g/ml`), and mathematically cross-checks `USP ≈ MRP / Net Qty`.
+  - **Rule 6(1)(aa) & Rule 6(10A):** Case-insensitive Country of Origin verification for imported packages and e-commerce listings.
+- **Rule 6(10) E-Commerce Mode:** Toggle between **Physical Retail Pack** and **E-Commerce Listing** (exempting `Mfg Date` while strictly enforcing `Country of Origin`).
+- **Rule 7 & Table-I Font Height Calibration (`backend/app/rules/lmpc_constants.py`):** Computes Principal Display Panel (PDP) area for rectangular and cylindrical packs, enforces normal vs. molded/embossed minimum numeral heights, and flags undersized declarations.
+- **Multi-Panel Verification & Conflict Detection:** Scans Front PDP, Back Panel, and Side Panels together, preserving Rule 7 font checks and normalizing equivalent units (`500 g` vs `0.5 kg`, `₹100` vs `Rs. 100.00`) to detect real cross-panel conflicts.
 
-    Enforcement Dashboard: Role-based portal providing scan history, centralized product registries, and compliance analytics.
+### 3. Enforcement Portal & Inspector Workflow
+- **3-Step Inspection Desk:**
+  1. **Upload / Capture:** Drag-and-drop image upload (`JPG`, `JPEG`, `PNG`, `WEBP`) or live **Camera Capture** (`getUserMedia`) for field inspectors.
+  2. **Product Metadata & Calibration:** Enter product/batch metadata, select Physical vs. E-Commerce mode, and optionally supply PDP dimensions (cm) + surface options.
+  3. **Results, Interactive OCR Override & Official PDF:** View live bounding boxes (multi-panel tab switcher), edit misread OCR text and click **Re-evaluate Rules**, generate an A4 **Official Inspection Report / Show-Cause Notice (PDF)** with an embedded **DoCA Verification QR Seal**, or escalate directly to higher authorities.
+- **Compliance Analytics & Repeat Offender Watchlist:** Real-time KPIs (Pass Rate, Escalations, Average Score), Top Violated Statutory Rules, and automated Repeat Offender alerts (`≥ 2` failures under Section 36(2)).
+- **Inspector History:** Searchable, filterable case repository with one-click **CSV Export**.
+- **DoCA Admin Approvals:** Dedicated admin console to review submitted officer registrations and approve/reject accounts.
+- **Bilingual & Accessible UI:** Full English ↔ Hindi (`हिंदी`) DOM translation (`frontend/i18n.js`), font scaling (`A- / A / A+`), high-contrast/dark mode, and responsive mobile layout (drawer navigation).
 
-## Project Structure
+---
 
-# SIH Legal Metrology
+## System Workflow
 
-A compliance and inspection platform for Legal Metrology (LMPC) label verification, combining optical character recognition (OCR), rule-based validation, and an inspector review dashboard.
+```mermaid
+flowchart TD
+    A["Inspector Login (JWT Auth)"] --> B["Step 1: Upload Label Images / Live Camera Capture"]
+    B --> C["Step 2: Product Metadata, Mode (Physical / E-Commerce) & PDP Dimensions"]
+    C --> D["FastAPI Backend (/scan or /scan-multi)"]
+    D --> E["OpenCV Preprocessing + Cylindrical Unwarping + Multi-Pass Tesseract OCR"]
+    E --> F["LMPC Rules Engine (Rule 6, Rule 6(10), Rule 6(11) USP Math, Rule 7 Table-I)"]
+    F --> G["Step 3: Bounding-Box Preview, Score & Violations"]
+    G -->|Optional Override| H["Edit OCR Text -> Re-evaluate Rules (/re-evaluate)"]
+    H --> G
+    G --> I["Save to SQLite History (/reports)"]
+    I --> J["Download Official PDF Notice (with QR Seal)"]
+    I --> K["Escalate to Higher Officials (/escalate)"]
+    I --> L["Compliance Analytics & Repeat Offender Watchlist"]
+```
+
+---
 
 ## Project Structure
 
@@ -27,50 +65,41 @@ A compliance and inspection platform for Legal Metrology (LMPC) label verificati
 SIH-Legal-Metrology/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                  # FastAPI entrypoint, CORS, and static uploads
-│   │   ├── config.py                # Environment settings (DB URL, OCR engine, upload dir)
-│   │   ├── database.py              # SQLAlchemy and PostgreSQL session setup
-│   │   ├── models.py                # User, Product, Inspection, Declaration, Violation models
-│   │   ├── schemas.py               # Pydantic v2 request and response schemas
-│   │   ├── auth.py                  # JWT authentication and RBAC (Inspector, Reviewer, Admin)
-│   │   ├── rules/
-│   │   │   ├── lmpc_constants.py      # Rule 6 fields, Rule 7 Table-I, Section 36 penalties
-│   │   │   └── validator.py           # Rule-based declaration, unit, MRP, and font checks
-│   │   ├── services/
-│   │   │   ├── inspection_service.py # End-to-end label inspection orchestration
-│   │   │   └── pdf_report.py        # Annotated evidence PDF generator
-│   │   └── routers/
-│   │       ├── auth.py              # Authentication and user routes
-│   │       ├── inspections.py       # Label upload -> OCR -> validate -> save pipeline
-│   │       ├── products.py          # Centralized product registry endpoints
-│   │       └── analytics.py         # Dashboard KPIs and CSV/PDF exports
-│   └── requirements.txt
+│   │   ├── main.py                  # FastAPI app, JWT auth, scan, re-evaluate, analytics & admin routes
+│   │   ├── storage.py               # SQLite persistence, bcrypt auth, analytics & registration approvals
+│   │   └── rules/
+│   │       ├── lmpc_constants.py    # Rule 7 Table-I thresholds & PDP area calculations
+│   │       └── validator.py         # Rule 6 / 6(10) / 6(11) / 7 & multi-panel compliance engine
+│   └── requirement.txt              # Python dependencies
 ├── ocr/
-│   ├── __init__.py
-│   ├── preprocess.py                # OpenCV deskew, CLAHE contrast enhancement, and denoise
-│   └── extractor.py                 # EasyOCR / Tesseract wrapper returning text and bounding boxes
-├── frontend/                        # React + Vite + Tailwind CSS
-│   ├── src/
-│   │   ├── api/
-│   │   │   └── client.js            # API client and auth/request helpers
-│   │   ├── pages/
-│   │   │   ├── Login.jsx            # Authentication screen
-│   │   │   ├── Dashboard.jsx        # KPIs, violation trends, and recent scans
-│   │   │   ├── ScanLabel.jsx        # Image upload, PDP dimension input, and live bbox overlay
-│   │   │   ├── InspectionDetail.jsx # Rule breakdown, inspector override, and PDF download
-│   │   │   └── ProductsRegistry.jsx # Centralized product catalog management
-│   │   └── App.jsx                  # Root router and layout
-│   └── package.json
-└── docs/
-    └── lmpc_rules_reference.md      # Legal Metrology rules and compliance reference notes
+│   ├── preprocess.py                # CLAHE, bilateral denoise, adaptive & inverted Otsu variants
+│   ├── curvature.py                 # Cylindrical inverse-projection unwarping
+│   └── extractor.py                 # Multi-pass Tesseract wrapper & LMPC OCR noise cleanup
+├── frontend/
+│   ├── index.html                   # Official DoCA Inspector Portal UI & modals
+│   ├── styles.css                   # Responsive desktop & mobile Government portal styling
+│   ├── app.js                       # Portal state, API client, camera, OCR overlay, PDF & analytics
+│   ├── rules2026.js                 # Client-side LMPC 2026 rule definitions
+│   ├── i18n.js                      # Full English <-> Hindi translation engine
+│   ├── sampleData.js                # Pre-built sample cases (available in Tester mode)
+│   ├── emblem_b64.js                # Inlined State Emblem data URI for taint-free PDF export
+│   └── html2pdf.bundle.min.js       # Client-side A4 PDF generator
+├── tests/
+│   └── test_compliance_and_api.py   # Unit tests for storage, JWT auth, validator & OCR cleanup
+├── docs/
+│   └── README.md                    # Problem statement & quick-start reference
+└── .gitignore
 ```
 
-## Architecture Overview
+---
 
-| Layer             | Responsibility                                                                                                   | Key Files                                                                |
-| :---------------- | :--------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
-| **Frontend**      | Inspector & reviewer UI, label upload with PDP dimensions, bounding-box preview, analytics, and report downloads | `frontend/src/pages/*`, `frontend/src/api/client.js`                     |
-| **Backend API**   | Auth/RBAC, inspection workflow, product registry, analytics/exports, and evidence PDF generation                 | `backend/app/main.py`, `backend/app/routers/*`, `backend/app/services/*` |
-| **Rules Engine**  | Encodes LMPC statutory constants and validates declarations, units, MRP, and typography rules                    | `backend/app/rules/lmpc_constants.py`, `backend/app/rules/validator.py`  |
-| **OCR Pipeline**  | Image cleanup and text + bounding-box extraction via EasyOCR or Tesseract                                        | `ocr/preprocess.py`, `ocr/extractor.py`                                  |
-| **Documentation** | Domain rules and regulatory reference material                                                                   | `docs/lmpc_rules_reference.md`                                           |
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Backend API** | Python, FastAPI, Uvicorn, Pydantic, PyJWT, bcrypt |
+| **OCR & Vision** | OpenCV (`opencv-python-headless`), Tesseract OCR (`pytesseract`), Pillow, NumPy |
+| **Database** | SQLite (`backend/data/inspections.db`) |
+| **Frontend** | Vanilla HTML5, CSS3, ES6 Modules, `html2pdf.js` |
+| **Testing** | Python `unittest` |
+
